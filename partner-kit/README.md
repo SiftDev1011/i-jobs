@@ -91,7 +91,10 @@ export const ijobs = createIjobs({ siteKey: process.env.IJOBS_SITE_KEY! });
 
 ### The flow for one user
 
-1. **Link them** whenever they open the job pages (it's cheap, and it keeps their finished courses up to date):
+1. **Link them when they choose to**, from a "Turn on job matching" button, not on every page view: for someone
+   who already has an i-jobs account, each call emails them a consent link. To check whether someone is linked, call
+   `forUser(id).account()`: it throws 404 `site_user_not_linked` until they are. Linking again later is harmless and
+   updates their finished courses.
 
    ```ts
    const r = await ijobs.linkUser({
@@ -109,12 +112,18 @@ export const ijobs = createIjobs({ siteKey: process.env.IJOBS_SITE_KEY! });
      that link. They agree on i-jobs (they also get an email), then `linkUser` returns `linked: true`. Until then
      you get nothing about them.
 
-2. **Act for them** with `ijobs.forUser(user.id)`:
+2. **Record their agreement.** Before their first CV goes to i-jobs, show one sentence such as "By turning this
+   on you agree to i-jobs' terms and privacy notice, and to i-jobs reading your CV to match you to jobs" (linking
+   https://i-jobs.remotehustle.name.ng/terms and /privacy), then call `recordConsent` for `terms`, `privacy` and
+   `matching`. Without `matching`, i-jobs refuses to read the CV (403 `consent_required`).
+
+3. **Act for them** with `ijobs.forUser(user.id)`:
 
    | Call | What it does |
    |---|---|
    | `account()` | Who they are; `features_locked` is true for under-13s and for 13–17s waiting for a parent |
    | `requestParentApproval({ guardian_name, guardian_email })` | School1: emails the parent a link to approve |
+   | `recordConsent('terms' \| 'privacy' \| 'matching', true)` | What they agreed to on your site. i-jobs won't read a CV until `matching` is recorded |
    | `cvUploadLink(file)` then the browser PUTs the file, then `parseCv(upload_id)` | Upload and read a CV (PDF or .docx, up to 5 MB) |
    | `profile()` / `updateProfile(changes)` | Their profile; 404 means no CV yet |
    | `matches()` / `setMatch(jobId, 'saved' \| 'dismissed')` | Jobs that fit them, with reasons and skill gaps |
@@ -122,12 +131,12 @@ export const ijobs = createIjobs({ siteKey: process.env.IJOBS_SITE_KEY! });
    | `applications()`, `applicationsSummary()` | What they've applied to and how it's going |
    | `notifications()`, `markNotificationsRead()` | Their i-jobs notifications for your site |
 
-3. **Public jobs** need no user: `ijobs.jobs({ q, limit })`, `ijobs.job(id)`, `ijobs.similarJobs(id)`.
+4. **Public jobs** need no user: `ijobs.jobs({ q, limit })`, `ijobs.job(id)`, `ijobs.similarJobs(id)`.
 
-4. **Your courses** (optional): `ijobs.putTrainings([{ id, title, url, skills, is_free }])`. Skill gaps then suggest
+5. **Your courses** (optional): `ijobs.putTrainings([{ id, title, url, skills, is_free }])`. Skill gaps then suggest
    your courses, and never ones the person has already finished.
 
-5. **Webhooks**: in the route that receives them, check the signature with `verifyWebhook(rawBody,
+6. **Webhooks**: in the route that receives them, check the signature with `verifyWebhook(rawBody,
    header, process.env.IJOBS_WEBHOOK_SECRET)` before trusting anything, skip event ids you've already handled,
    and answer within 10 seconds.
 
@@ -142,8 +151,9 @@ follows.
 
 | File | What it is |
 |---|---|
-| `lib/ijobs.ts` | The client, plus `linkedUser()` that links the signed-in user |
-| `app/jobs/page.tsx` | "Jobs for you": public jobs when signed out; connect, parent approval, CV upload or matches when signed in |
+| `lib/ijobs.ts` | The client, plus `ijobsMember()` that tells whether the signed-in user is linked |
+| `app/api/ijobs/connect/route.ts` | The "Turn on job matching" button: links them, or sends them to i-jobs to approve |
+| `app/jobs/page.tsx` | "Jobs for you": public jobs when signed out; the turn-on button, parent approval, CV upload or matches when signed in |
 | `app/api/ijobs/cv/route.ts` + `components/cv-upload.tsx` | CV upload: the server gets the link, the browser uploads, the server asks i-jobs to read it |
 | `app/api/ijobs/webhook/route.ts` | Receives and checks webhooks |
 

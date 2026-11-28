@@ -28,6 +28,14 @@ export function CvUpload() {
   return (
     <div>
       <input type="file" accept=".pdf,.docx" disabled={state === 'busy'} onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+      <p>
+        <small>
+          By uploading you agree to i-jobs’{' '}
+          <a href="https://i-jobs.remotehustle.name.ng/terms" target="_blank" rel="noopener">terms</a> and{' '}
+          <a href="https://i-jobs.remotehustle.name.ng/privacy" target="_blank" rel="noopener">privacy notice</a>, and to i-jobs
+          reading your CV to match you to jobs.
+        </small>
+      </p>
       {state === 'busy' && <p>Uploading…</p>}
       {msg && <p role="status">{msg}</p>}
     </div>

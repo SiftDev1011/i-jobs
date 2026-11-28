@@ -46,7 +46,10 @@ type Call = { user?: string; query?: Query; body?: unknown; idempotencyKey?: str
 export type Page<T> = { items: T[]; next_cursor: string | null };
 export type LinkResult = { user_id: string | null; linked: boolean; consent_url?: string | null };
 export type Training = { id: string; title: string; url: string; skills?: string[]; duration_minutes?: number | null; is_free?: boolean; suitable_for_minors?: boolean };
-export type WebhookEvent = 'application.status_changed' | 'match.created' | 'work.ready' | 'membership.updated';
+export type ConsentPurpose = 'terms' | 'privacy' | 'matching' | 'autopilot' | 'cross_site_marketing';
+/** The version of i-jobs' terms and privacy notice people agree to. */
+export const IJOBS_POLICY_VERSION = '2026-11';
+export type WebhookEvent ='application.status_changed' | 'match.created' | 'work.ready' | 'membership.updated';
 // Job, match, profile and application objects are as in the API reference (api/reference.html).
 // They're typed loosely here so this file keeps working as the API adds fields.
 type Obj = Record<string, any>;
@@ -88,6 +91,14 @@ export function createIjobs(opts: IjobsOptions) {
       /** For 13–17s (School1): emails the parent a link to approve. Job features unlock once they do. */
       requestParentApproval: (parent: { guardian_name: string; guardian_email: string }) =>
         call<{ status: 'sent' }>('POST', '/me/guardian', { user: u, body: parent }),
+      /**
+       * Record what the person agreed to on your site. i-jobs won't read a CV until 'matching' is
+       * granted, so record it (with 'terms' and 'privacy') when they turn job matching on, after you've
+       * shown them i-jobs' terms and privacy notice. policyVersion is i-jobs' current one.
+       */
+      recordConsent: (purpose: ConsentPurpose, granted: boolean, policyVersion: string = IJOBS_POLICY_VERSION) =>
+        call<Obj>('POST', '/me/consents', { user: u, body: { purpose, granted, policy_version: policyVersion } }),
+      consents: () => call<Obj[]>('GET', '/me/consents', { user: u }),
 
       // ---- profile and CV
       profile: () => call<Obj>('GET', '/me/profile', { user: u }),

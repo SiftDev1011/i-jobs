@@ -1,7 +1,7 @@
 // A "Jobs for you" page: the signed-in user's matches from i-jobs.
 import { getSignedInUser } from '@/lib/auth'; // ← your own auth
 import { IjobsError } from '@/lib/ijobs-client';
-import { ijobs, linkedUser } from '@/lib/ijobs';
+import { ijobs, ijobsMember } from '@/lib/ijobs';
 import { CvUpload } from '@/components/cv-upload';
 
 export const dynamic = 'force-dynamic';
@@ -14,19 +14,27 @@ export default async function JobsPage() {
     return <JobList title="Remote jobs" jobs={items} />;
   }
 
-  const { me, consentUrl } = await linkedUser(user);
-  if (!me) {
-    // They already have an i-jobs account: they must agree to link it first.
+  const member = await ijobsMember(user.id);
+  if (!member) {
+    // Not linked yet: they choose to turn it on (this never links anyone by itself).
     return (
       <section>
-        <h1>Connect your i-jobs account</h1>
-        <p>You already use i-jobs. Agree to share your profile with us to see your matches here.</p>
-        <a href={consentUrl!}>Connect i-jobs</a>
+        <h1>Get matched to remote jobs</h1>
+        <p>i-jobs reads your CV and finds remote jobs that fit you. We share your name and email with i-jobs.</p>
+        <p>
+          <small>
+            By turning this on you agree to i-jobs’{' '}
+            <a href="https://i-jobs.remotehustle.name.ng/terms" target="_blank" rel="noopener">terms</a> and{' '}
+            <a href="https://i-jobs.remotehustle.name.ng/privacy" target="_blank" rel="noopener">privacy notice</a>, and to i-jobs
+            reading your CV to match you to jobs. Already use i-jobs? You’ll approve the link there first.
+          </small>
+        </p>
+        <form method="post" action="/api/ijobs/connect"><button>Turn on job matching</button></form>
       </section>
     );
   }
 
-  const account = await me.account();
+  const { me, account } = member;
   if (account.features_locked) {
     return <p>Job features need a parent’s approval first. We’ve sent them an email.</p>; // see README: requestParentApproval
   }

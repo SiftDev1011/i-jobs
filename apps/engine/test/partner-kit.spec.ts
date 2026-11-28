@@ -42,6 +42,12 @@ describe('Partner kit (partner-kit/ijobs.ts)', () => {
     await expect(me.profile()).rejects.toMatchObject({ status: 404 }); // no CV yet
     const link = await me.cvUploadLink({ file_name: 'cv.pdf', content_type: 'application/pdf', size_bytes: 1200 });
     expect(link).toMatchObject({ upload_id: expect.any(String), upload_url: expect.any(String) });
+    // Reading the CV needs their agreement, recorded by the partner site.
+    await expect(me.parseCv(link.upload_id)).rejects.toMatchObject({ status: 403, code: 'consent_required' });
+    for (const p of ['terms', 'privacy', 'matching']) await me.recordConsent(p, true);
+    expect((await me.consents()).filter((c: any) => c.granted).map((c: any) => c.purpose)).toEqual(expect.arrayContaining(['terms', 'privacy', 'matching']));
+    const after = await me.parseCv(link.upload_id).then(() => 'ok', (e: any) => e.code);
+    expect(after).not.toBe('consent_required');
     expect(await me.matches()).toMatchObject({ items: [] });
     expect(await me.applications()).toMatchObject({ items: [] });
     expect(await me.notifications()).toHaveProperty('items');
@@ -52,7 +58,8 @@ describe('Partner kit (partner-kit/ijobs.ts)', () => {
     const person = await signIn(ctx);
     const r = await ijobs.linkUser({ external_user_id: `rh-${TAG}-2`, email: person.email, email_verified: true });
     expect(r).toMatchObject({ linked: false, user_id: null, consent_url: expect.stringContaining('/link/') });
-    await expect(ijobs.forUser(`rh-${TAG}-2`).matches()).rejects.toBeInstanceOf(kit.IjobsError);
+    await expect(ijobs.forUser(`rh-${TAG}-2`).matches()).rejects.toMatchObject({ status: 404, code: 'site_user_not_linked' });
+    await expect(ijobs.forUser(`rh-${TAG}-2`).account()).rejects.toMatchObject({ code: 'site_user_not_linked' });
   });
 
   it('unverified emails are refused with the API\'s own message', async () => {
