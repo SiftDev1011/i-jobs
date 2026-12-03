@@ -27,7 +27,18 @@ const schema = z
     IJOBS_SITE_SLUG: z.string().default('ijobs'),
     PUBLIC_APP_URL: z.string().default('http://localhost:3001'),
 
-    MAIL_DRIVER: z.enum(['ses', 'console']).default('console'),
+    MAIL_DRIVER: z.enum(['ses', 'resend', 'brevo', 'zeptomail', 'console']).default('console'),
+    /**
+     * The services to send email through, in order, e.g. "resend,brevo,zeptomail,ses". Each email goes
+     * through the first that accepts it. Empty: just MAIL_DRIVER.
+     */
+    MAIL_DRIVERS: z.string().default(''),
+    RESEND_API_KEY: z.string().optional(),
+    BREVO_API_KEY: z.string().optional(),
+    /** ZeptoMail's "Send Mail Token" (with or without the "Zoho-enczapikey" prefix). */
+    ZEPTOMAIL_TOKEN: z.string().optional(),
+    /** The API address from your ZeptoMail account; EU accounts use api.zeptomail.eu. */
+    ZEPTOMAIL_API_URL: z.string().url().default('https://api.zeptomail.com/v1.1/email'),
     MAIL_FROM_ACCOUNT: z.string().default('i-jobs <no-reply@mail.ijobs.example>'),
     SES_CONFIGURATION_SET_ACCOUNT: z.string().optional(),
     AWS_REGION: z.string().default('eu-west-1'),
@@ -118,9 +129,19 @@ const schema = z
   })
   .superRefine((c, ctx) => {
     if (c.NODE_ENV !== 'production') return;
-    if (c.MAIL_DRIVER === 'console') {
-      ctx.addIssue({ code: 'custom', path: ['MAIL_DRIVER'], message: 'must be "ses" in production' });
+    let drivers: MailDriverName[] = [];
+    try {
+      drivers = mailDrivers(c);
+    } catch (e) {
+      ctx.addIssue({ code: 'custom', path: ['MAIL_DRIVERS'], message: (e as Error).message });
     }
+    if (drivers.includes('console')) {
+      ctx.addIssue({ code: 'custom', path: ['MAIL_DRIVERS'], message: 'must list real email services (ses, resend, brevo, zeptomail) in production, not "console"' });
+    }
+    const keys = { resend: 'RESEND_API_KEY', brevo: 'BREVO_API_KEY', zeptomail: 'ZEPTOMAIL_TOKEN' } as const;
+    for (const d of drivers)
+      if (d in keys && !c[keys[d as keyof typeof keys]])
+        ctx.addIssue({ code: 'custom', path: [keys[d as keyof typeof keys]], message: `is required when MAIL_DRIVERS includes "${d}"` });
     if (c.SMS_DRIVER === 'console') {
       ctx.addIssue({ code: 'custom', path: ['SMS_DRIVER'], message: 'must be "termii", or "none" to run email-only, in production' });
     }
@@ -162,4 +183,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error(`Configuration is invalid:\n${lines.join('\n')}`);
   }
   return result.data;
+}
+
+export const MAIL_DRIVER_NAMES = ['ses', 'resend', 'brevo', 'zeptomail', 'console'] as const;
+export type MailDriverName = (typeof MAIL_DRIVER_NAMES)[number];
+
+/** The email services to try, in order: MAIL_DRIVERS when set, otherwise MAIL_DRIVER alone. */
+export function mailDrivers(c: { MAIL_DRIVER?: string; MAIL_DRIVERS?: string }): MailDriverName[] {
+  const list = (c.MAIL_DRIVERS ?? '')
+    .split(',')
+    .map((d) => d.trim().toLowerCase())
+    .filter(Boolean);
+  const names = list.length ? list : [c.MAIL_DRIVER ?? 'console'];
+  const bad = names.filter((n) => !(MAIL_DRIVER_NAMES as readonly string[]).includes(n));
+  if (bad.length) throw new Error(`MAIL_DRIVERS: unknown email service "${bad[0]}" (use ses, resend, brevo, zeptomail or console)`);
+  return [...new Set(names)] as MailDriverName[];
 }

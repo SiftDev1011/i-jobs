@@ -330,3 +330,17 @@ Apply by email with links to accounts you have run.$d$, 'Plan and post content f
   FROM communities c WHERE c.slug = 'lagos-tech'
 ON CONFLICT DO NOTHING;
 INSERT INTO job_sources (job_id, raw_posting_id, source_key, is_primary) VALUES ('33333333-3333-4333-8333-0000000000a1', '44444444-4444-4444-8444-0000000000a1', 'community_paste', true) ON CONFLICT DO NOTHING;
+
+-- The demo communities' spaces (/community/lagos-tech): colour, tagline, welcome, a pinned job and an update.
+UPDATE communities SET tagline = 'Remote tech and support jobs, checked by the admins', accent_color = '#0e7c66',
+  welcome_message = E'Welcome to Lagos Tech Hustlers on i-jobs!\n\nStart with the jobs I''ve pinned this week, then upload your CV so i-jobs can match you to the rest.'
+ WHERE slug = 'lagos-tech' AND tagline IS NULL;
+UPDATE communities SET tagline = 'Internships and graduate roles across Africa', accent_color = '#c2410c' WHERE slug = 'grad-jobs-africa' AND tagline IS NULL;
+INSERT INTO community_feeds (community_id, categories, countries)
+SELECT id, '{customer-support,engineering,data,operations,marketing,design}', '{NG}' FROM communities WHERE slug = 'lagos-tech' ON CONFLICT DO NOTHING;
+INSERT INTO community_job_picks (community_id, job_id, kind, note, created_by)
+SELECT c.id, '33333333-3333-4333-8333-000000000001', 'pinned', 'Friendly team and a good first remote role. Mention our group when you apply.', c.owner_user_id
+  FROM communities c WHERE c.slug = 'lagos-tech' ON CONFLICT DO NOTHING;
+INSERT INTO community_announcements (community_id, title, body, pinned, created_by)
+SELECT c.id, 'CV clinic this Saturday', E'Bring your CV to our Saturday call at 11am. We''ll go through three CVs live and share what recruiters look for.\n\nThe link is in the WhatsApp group.', true, c.owner_user_id
+  FROM communities c WHERE c.slug = 'lagos-tech' AND NOT EXISTS (SELECT 1 FROM community_announcements a WHERE a.community_id = c.id);

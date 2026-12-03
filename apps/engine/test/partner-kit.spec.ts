@@ -81,7 +81,9 @@ describe('Partner kit (partner-kit/ijobs.ts)', () => {
 
   it('jobs, trainings and webhooks for the site', async () => {
     expect(await ijobs.jobs({ limit: 5 })).toHaveProperty('items');
-    await ijobs.putTrainings([{ id: `c-${TAG}`, title: 'Zendesk basics', url: 'https://remotehustle.example/courses/zendesk', skills: ['zendesk'], is_free: true }]);
+    // School1's list: other tests own Remote Hustle's, and a course list replaces the whole list.
+    const s1 = kit.createIjobs({ siteKey: SITE_KEYS.school1, apiUrl });
+    await s1.putTrainings([{ id: `c-${TAG}`, title: 'Zendesk basics', url: 'https://school1.example/courses/zendesk', skills: ['zendesk'], is_free: true }]);
     const hook = await ijobs.webhooks.create('https://hooks.example.com/ijobs', ['match.created']);
     expect(hook.secret).toMatch(/^whsec_/);
     expect((await ijobs.webhooks.list()).map((h: any) => h.id)).toContain(hook.id);

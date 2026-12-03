@@ -144,7 +144,9 @@ export function createIjobs(opts: IjobsOptions) {
     forUser,
 
     // ---- public jobs (no user needed)
-    jobs: (q: { q?: string; location?: string; employment_type?: string; category?: string; verified_only?: boolean; min_pay_monthly?: number; currency?: string; cursor?: string; limit?: number } = {}) =>
+    /** country: ISO code, e.g. 'NG': only jobs open to people there. category: engineering, data, design, product,
+     *  marketing, sales, customer-support, writing, operations, finance, hr, education, health, legal, ngo, internships, other. */
+    jobs: (q: { q?: string; country?: string; location?: string; employment_type?: string; category?: string; verified_only?: boolean; min_pay_monthly?: number; currency?: string; cursor?: string; limit?: number } = {}) =>
       call<Page<Obj>>('GET', '/jobs', { query: q }),
     job: (jobId: string) => call<Obj>('GET', `/jobs/${enc(jobId)}`),
     similarJobs: (jobId: string, limit = 8) => call<{ items: Obj[] }>('GET', `/jobs/${enc(jobId)}/similar`, { query: { limit } }),

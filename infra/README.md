@@ -71,6 +71,20 @@ docker compose run --rm -e DATABASE_URL="postgres://postgres:$(grep ^POSTGRES_PA
 
 Put it in that site's server-side environment (Vercel → Settings → Environment Variables). Never in browser code.
 
+### The master (Master Workplace)
+
+The Master Workplace is at `/master` on the website. Make yourself the master once (sign in to
+i-jobs with your email first, so your account exists):
+
+```bash
+docker compose run --rm -e DATABASE_URL="postgres://postgres:$(grep ^POSTGRES_PASSWORD .env | cut -d= -f2)@postgres:5432/ijobs" \
+  api node dist/scripts/make-master.js you@example.com
+```
+
+Anyone who was already an `admin` on staff became the master automatically with migration 0009.
+From then on, invite staff from `/master/team`: they get an email link, sign in with that address
+and accept. Registration codes are off until you switch them on at `/master/codes`.
+
 ## 5. Deploying a new version
 
 CI pushes a new image on every merge to `main`. On the server:
@@ -125,6 +139,24 @@ npx wrangler secret put INBOUND_EMAIL_SECRET    # the same value as the engine's
    Specific addresses (like `dmarc@`) still win over the catch-all.
 3. **Warm-up:** `sending_domains.daily_limit` starts at 50. Raise it slowly (for example 50 → 100
    → 200 a week) while bounces stay under 2% and complaints under 0.1%.
+
+### Fallback email services (Resend, Brevo, Zoho ZeptoMail)
+
+The engine can send through several services in order (`MAIL_DRIVERS`). Each email goes through the
+first that accepts it; when one refuses it (SES's sandbox only sends to verified addresses) or is down,
+the next is tried, and a service that just failed is tried last for ten minutes.
+
+For each service you use:
+1. Create the account and add the sending domain `mail.i-jobs.remotehustle.name.ng` (and
+   `remotehustle.name.ng` too if application emails from relay addresses should use it).
+2. Add the DNS records its dashboard shows in Cloudflare (DNS only, grey cloud), then press verify.
+   Each service has its own DKIM name, so they sit side by side with SES's. If two services ask for an
+   SPF (`v=spf1 …`) record on the same name, merge them into one record.
+3. Create an API key (Resend: API Keys, sending access; Brevo: SMTP & API → API keys; ZeptoMail:
+   Mail Agents → SMTP/API → Send Mail Token) and put it in `.env`.
+
+Then set `MAIL_DRIVERS` (see `.env.example`) and run `docker compose up -d --force-recreate api worker`.
+Bounce and complaint reports still come only from SES; the others' dashboards show theirs.
 
 ## 8. Backups (Cloudflare R2)
 

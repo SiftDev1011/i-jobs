@@ -1,0 +1,32 @@
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:22px;align-items:start}
+.col{display:flex;flex-direction:column;gap:18px;min-width:0}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.h2{font-size:17px;letter-spacing:-0.02em}
+.help{font-size:13.5px;color:var(--mute)}
+.legend{font-size:14px;font-weight:600;margin-bottom:8px}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:13.5px;cursor:pointer;user-select:none;background:#fff}
+.pill:hover{border-color:var(--ink-2)}
+.pill:has(input:checked){background:var(--space-tint);border-color:var(--space);color:var(--space-text);font-weight:600}
+.pill input{position:absolute;opacity:0;pointer-events:none}
+.pill:has(input:focus-visible){outline:2px solid var(--space);outline-offset:2px}
+.two{display:grid;grid-template-columns:repeat(2, minmax(0,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:550}
+.field input{margin-top:0}
+.jobs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.job{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.job:last-child{border-bottom:0}
+.job b{font-weight:600;font-size:14.5px}
+.job a:hover b{text-decoration:underline}
+.meta{font-size:13px;color:var(--mute)}
+.acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.note{grid-column:1/-1;font-size:13.5px;color:var(--space-text);background:var(--space-tint);border-radius:9px;padding:7px 10px}
+.tag{font-size:11.5px;font-weight:650;border-radius:999px;padding:2px 8px;background:var(--space-tint);color:var(--space-text);margin-left:6px;vertical-align:1px}
+.pinForm{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pinForm input{flex:1;min-width:200px;margin-top:0}
+.search{display:flex;gap:8px;flex-wrap:wrap}
+.search input{flex:1;min-width:180px;margin-top:0}
+.save{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.count{font-variant-numeric:tabular-nums;font-weight:600}
+@media (max-width:1100px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.two{grid-template-columns:minmax(0,1fr)}.job{grid-template-columns:minmax(0,1fr)}.acts{justify-content:flex-start}.card{padding:16px}}

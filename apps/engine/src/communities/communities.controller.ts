@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Header, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { Actor, Auth, CurrentActor, Public, requireRole, userIdOf } from '../auth/actor';
+import { Actor, Auth, CurrentActor, Public, requirePermission, userIdOf } from '../auth/actor';
 import { Idempotent } from '../common/idempotency';
 import { Problem } from '../common/problem';
 import { Uuid, ZodPipe } from '../common/zod';
@@ -35,6 +35,13 @@ const OwnerApplication = z.object({
 });
 
 const CommunityUpdate = z.object({ description: z.string().trim().max(1000), trial_enabled: z.boolean(), approval_required: z.boolean(), price: Money, billing_period: Period }).partial().strict();
+const RegistrationCode = z.string().trim().max(40).optional().transform((v) => v || undefined);
+const JoinBody = z.object({
+  code: z.string().trim().min(3).max(60),
+  via: z.enum(['invite_link', 'invite_code', 'bulk_invite', 'job_finds_page']).optional(),
+  registration_code: RegistrationCode,
+});
+const JoinRequestBody = z.object({ registration_code: RegistrationCode });
 const Corrections = z.object({
   title: z.string().trim().min(3).max(200), company_name: z.string().trim().min(1).max(120), description: z.string().trim().min(40).max(20000),
   apply_url: z.url({ protocol: /^https?$/ }).nullable(), apply_email: z.email().nullable(),
@@ -60,8 +67,8 @@ export class CommunitiesController {
 
   @Auth('user')
   @Post('join')
-  join(@CurrentActor() a: Actor, @Body(new ZodPipe(z.object({ code: z.string().trim().min(3).max(60), via: z.enum(['invite_link', 'invite_code', 'bulk_invite', 'job_finds_page']).optional() }))) b: { code: string; via?: 'invite_link' | 'invite_code' | 'bulk_invite' | 'job_finds_page' }) {
-    return this.memberships.join(userIdOf(a), b.code, b.via);
+  join(@CurrentActor() a: Actor, @Body(new ZodPipe(JoinBody)) b: z.infer<typeof JoinBody>) {
+    return this.memberships.join(userIdOf(a), b.code, b.via, b.registration_code);
   }
 
   @Public()
@@ -72,8 +79,8 @@ export class CommunitiesController {
 
   @Auth('user')
   @Post('communities/:communityId/join-requests')
-  requestToJoin(@CurrentActor() a: Actor, @Param('communityId', new ZodPipe(Uuid)) id: string) {
-    return this.memberships.requestToJoin(userIdOf(a), id);
+  requestToJoin(@CurrentActor() a: Actor, @Param('communityId', new ZodPipe(Uuid)) id: string, @Body(new ZodPipe(JoinRequestBody)) b: z.infer<typeof JoinRequestBody>) {
+    return this.memberships.requestToJoin(userIdOf(a), id, b.registration_code);
   }
 
   @Auth('user')
@@ -276,7 +283,7 @@ export class CommunitiesController {
   @Post('admin/communities/:communityId/verify')
   @HttpCode(200)
   verify(@CurrentActor() a: Actor, @Param('communityId', new ZodPipe(Uuid)) id: string, @Body(new ZodPipe(z.object({ decision: z.enum(['approved', 'rejected', 'needs_more_info']), note: z.string().max(2000).optional() }))) b: { decision: 'approved' | 'rejected' | 'needs_more_info'; note?: string }) {
-    requireRole(a, ['admin', 'moderator']);
+    requirePermission(a, 'communities');
     return this.admin.verify(id, userIdOf(a), b.decision, b.note);
   }
 
@@ -284,14 +291,14 @@ export class CommunitiesController {
   @Post('admin/communities/:communityId/ban')
   @HttpCode(200)
   ban(@CurrentActor() a: Actor, @Param('communityId', new ZodPipe(Uuid)) id: string, @Body(new ZodPipe(z.object({ reason: z.string().trim().min(5).max(2000) }))) b: { reason: string }) {
-    requireRole(a, ['admin']);
+    requirePermission(a, 'communities');
     return this.admin.ban(id, userIdOf(a), b.reason);
   }
 
   @Auth('staff')
   @Get('admin/payouts')
   payoutList(@CurrentActor() a: Actor, @Query(new ZodPipe(z.object({ status: z.enum(['held', 'ready', 'processing', 'paid', 'frozen', 'failed']).optional() }))) q: { status?: string }) {
-    requireRole(a, ['admin', 'finance']);
+    requirePermission(a, 'payouts');
     return this.payouts.list(q.status);
   }
 
@@ -299,7 +306,7 @@ export class CommunitiesController {
   @Post('admin/payouts/:payoutId/release')
   @HttpCode(202)
   release(@CurrentActor() a: Actor, @Param('payoutId', new ZodPipe(Uuid)) id: string) {
-    requireRole(a, ['admin', 'finance']);
+    requirePermission(a, 'payouts');
     return this.payouts.release(id, userIdOf(a));
   }
 
@@ -307,7 +314,7 @@ export class CommunitiesController {
   @Post('admin/payouts/:payoutId/paid')
   @HttpCode(200)
   paid(@CurrentActor() a: Actor, @Param('payoutId', new ZodPipe(Uuid)) id: string, @Body(new ZodPipe(z.object({ reference: z.string().trim().min(4).max(100) }))) b: { reference: string }) {
-    requireRole(a, ['admin', 'finance']);
+    requirePermission(a, 'payouts');
     return this.payouts.markPaid(id, userIdOf(a), b.reference);
   }
 }

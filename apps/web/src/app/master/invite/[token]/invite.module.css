@@ -1,0 +1,11 @@
+.page{min-height:100svh;display:grid;place-items:center;background:radial-gradient(1200px 600px at 20% -10%, #2A2A6B 0%, transparent 60%), #121219;padding:32px max(16px, env(safe-area-inset-right, 0px)) 32px max(16px, env(safe-area-inset-left, 0px))}
+.card{width:100%;max-width:520px;background:#fff;border-radius:18px;padding:32px;display:flex;flex-direction:column;gap:18px;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.logo{height:30px;width:auto;align-self:flex-start}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--action-ink)}
+.title{font-size:26px;line-height:1.2;letter-spacing:-0.035em}
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.list li{display:flex;gap:10px;align-items:flex-start;font-size:15px;color:var(--ink-2)}
+.list li::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--action);margin-top:8px}
+.who{font-size:14px;color:var(--mute);border-top:1px solid var(--line);padding-top:14px}
+.warn{background:var(--tag-yellow-bg);color:var(--tag-yellow);border-radius:10px;padding:12px 14px;font-size:14.5px}
+@media (max-width:640px){.card{padding:24px}}

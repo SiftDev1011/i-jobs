@@ -61,6 +61,14 @@ describe('Jobs API', () => {
     // $3,000/month vs $24,000/year (= $2,000/month)
     expect(await t('min_pay_monthly=250000&currency=USD')).toEqual(['Backend']);
     expect(await t('min_pay_monthly=150000')).toEqual(['Backend', 'Support']);
+    // Open to people in a country: worldwide jobs, plus jobs restricted to that country (or its region).
+    expect(await t('country=NG')).toEqual(['Backend', 'Design', 'Support']);
+    expect(await t('country=ke')).toEqual(['Backend', 'Design']);
+    await ctx.admin.query(`UPDATE jobs SET allowed_countries = '{}', allowed_regions = '{africa}' WHERE id = $1`, [ids.support]);
+    expect(await t('country=KE')).toEqual(['Backend', 'Design', 'Support']);
+    expect(await t('country=DE')).toEqual(['Backend', 'Design']);
+    await ctx.admin.query(`UPDATE jobs SET allowed_countries = '{NG}', allowed_regions = '{}' WHERE id = $1`, [ids.support]);
+    await ctx.http().get('/v1/jobs?country=Nigeria').expect(400);
     const bad = await ctx.http().get('/v1/jobs?location=mars').expect(400);
     expect(bad.body.errors[0].field).toBe('location.0');
   });
@@ -153,7 +161,7 @@ describe('Jobs API', () => {
     it('is for staff only', async () => {
       const member = await signIn(ctx);
       expect((await ctx.http().get('/v1/admin/sources').set(member.auth).expect(403)).body.code).toBe('staff_only');
-      expect((await ctx.http().patch('/v1/admin/sources/remotive').set(moderator.auth).send({ display: 'full' }).expect(403)).body.code).toBe('role_required');
+      expect((await ctx.http().patch('/v1/admin/sources/remotive').set(moderator.auth).send({ display: 'full' }).expect(403)).body.code).toBe('permission_required');
     });
 
     it('lists sources with health and changes their rules, with an audit trail', async () => {

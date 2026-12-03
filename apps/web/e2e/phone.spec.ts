@@ -19,23 +19,36 @@ test.describe('on a phone', () => {
     expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   });
 
-  test('owner pages, with bottom tabs and the More sheet', async ({ page }) => {
+  test('Owner Studio and space pages, the Studio menu, and the app’s More sheet', async ({ page }) => {
     await signIn(page, DEMO.owner);
-    for (const tab of ['', '/members', '/invites', '/jobs', '/earnings', '/codes', '/settings']) {
-      await page.goto(`/app/owner/${DEMO.lagos}${tab}`);
+    for (const tab of ['', '/brand', '/feed', '/updates', '/members', '/invites', '/jobs', '/earnings', '/codes', '/settings']) {
+      await page.goto(`/studio/lagos-tech${tab}`);
       expect(await scrollsSideways(page), tab || 'overview').toBe(false);
     }
-    const tabs = page.getByRole('navigation', { name: 'App' }).last();
-    await expect(tabs).toBeVisible();
-    await tabs.getByRole('button', { name: 'More' }).click();
-    await expect(page.getByRole('link', { name: 'My community' }).last()).toBeVisible();
-  });
-
-  test('staff pages', async ({ page }) => {
-    await signIn(page, DEMO.staff);
-    for (const path of ['/app/admin', '/app/admin/support', '/app/admin/data-requests', '/app/admin/payouts', '/app/admin/sources', '/app/admin/ai-budget']) {
+    // The Studio's menu opens from the top bar.
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.getByRole('navigation', { name: 'Owner Studio' }).getByRole('link', { name: 'Job feed' }).click();
+    await expect(page).toHaveURL(/\/studio\/lagos-tech\/feed$/);
+    for (const path of ['/community/lagos-tech', '/community/lagos-tech/jobs', '/community/lagos-tech/updates']) {
       await page.goto(path);
       expect(await scrollsSideways(page), path).toBe(false);
     }
+    await page.goto('/app');
+    const tabs = page.getByRole('navigation', { name: 'App' }).last();
+    await expect(tabs).toBeVisible();
+    await tabs.getByRole('button', { name: 'More' }).click();
+    await expect(page.getByRole('link', { name: 'Owner Studio' }).last()).toBeVisible();
+  });
+
+  test('Master Workplace pages, and its menu', async ({ page }) => {
+    await signIn(page, DEMO.staff);
+    for (const path of ['/master', '/master/review', '/master/communities', '/master/people?q=demo', '/master/support', '/master/data-requests', '/master/payments', '/master/payouts', '/master/codes', '/master/sources', '/master/ai-budget', '/master/team', '/master/activity', '/master/settings']) {
+      await page.goto(path);
+      expect(await scrollsSideways(page), path).toBe(false);
+    }
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.getByRole('navigation', { name: 'Master Workplace' }).getByRole('link', { name: 'Team' }).click();
+    await expect(page).toHaveURL(/\/master\/team$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Team');
   });
 });

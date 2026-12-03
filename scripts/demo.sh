@@ -141,7 +141,7 @@ $(printf '\033[1;32m')✓ The i-jobs demo is running$(printf '\033[0m')
                 device, right-click port 3001 → Port Visibility → Public.)
 
   Sign in as    owner@demo.ijobs.example   the community owner (Lagos Tech Hustlers, Grad Jobs Africa)
-                staff@demo.ijobs.example   the i-jobs team (Staff tools)
+                staff@demo.ijobs.example   the i-jobs master (Master Workplace at /master)
                 any other email            a new member; join with invite code LTH-2048
 
   Sign-in codes and every other email appear below. Payments use a demo checkout: no money moves.

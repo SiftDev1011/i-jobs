@@ -59,21 +59,21 @@ export async function staffReply(ticketId: string, _: unknown, f: FormData): Pro
   return act(async () => {
     must(await (await engine()).POST('/admin/support/tickets/{ticketId}/messages', { params: { path: { ticketId } }, body: { body, resolve: checked(f, 'resolve') } }));
     return undefined;
-  }, [`/app/admin/support/${ticketId}`, '/app/admin/support']);
+  }, [`/master/support/${ticketId}`, '/master/support']);
 }
 
 export async function closeDataRequest(requestId: string, status: 'done' | 'refused', _: unknown, f: FormData): Promise<Result> {
   return act(async () => {
     must(await (await engine()).POST('/admin/data-requests/{requestId}', { params: { path: { requestId } }, body: { status, ...(text(f, 'note') ? { note: text(f, 'note') } : {}) } }));
     return undefined;
-  }, '/app/admin/data-requests');
+  }, '/master/data-requests');
 }
 
 export async function releasePayout(payoutId: string): Promise<Result> {
   return act(async () => {
     must(await (await engine()).POST('/admin/payouts/{payoutId}/release', { params: { path: { payoutId } } }));
     return undefined;
-  }, '/app/admin/payouts');
+  }, '/master/payouts');
 }
 
 export async function markPayoutPaid(payoutId: string, _: unknown, f: FormData): Promise<Result> {
@@ -82,7 +82,7 @@ export async function markPayoutPaid(payoutId: string, _: unknown, f: FormData):
   return act(async () => {
     must(await (await engine()).POST('/admin/payouts/{payoutId}/paid', { params: { path: { payoutId } }, body: { reference } }));
     return undefined;
-  }, '/app/admin/payouts');
+  }, '/master/payouts');
 }
 
 type Rules = components['schemas']['SourceRulesInput'];
@@ -106,5 +106,5 @@ export async function updateSource(key: string, _: unknown, f: FormData): Promis
   return act(async () => {
     must(await (await engine()).PATCH('/admin/sources/{sourceKey}', { params: { path: { sourceKey: key } }, body }));
     return undefined;
-  }, '/app/admin/sources');
+  }, '/master/sources');
 }

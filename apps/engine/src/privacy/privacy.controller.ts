@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import { Actor, Auth, CurrentActor, requireRole, userIdOf } from '../auth/actor';
+import { Actor, Auth, CurrentActor, requirePermission, userIdOf } from '../auth/actor';
 import { Problem } from '../common/problem';
 import { Uuid, ZodPipe } from '../common/zod';
 import { Db } from '../db/db.service';
@@ -17,7 +17,7 @@ export class AdminDataRequestsController {
 
   @Get()
   async list(@CurrentActor() actor: Actor, @Query(new ZodPipe(ListQuery)) q: z.infer<typeof ListQuery>) {
-    requireRole(actor, ['admin', 'dpo']);
+    requirePermission(actor, 'privacy');
     const rows = await this.db.asEngine((trx) =>
       trx.selectFrom('data_requests').select(['id', 'user_id', 'type', 'status', 'details', 'due_at', 'process_after', 'completed_at', 'created_at'])
         .where('status', 'in', q.status ? [q.status] : ['received', 'in_progress']).orderBy('due_at').limit(500).execute(),
@@ -29,7 +29,7 @@ export class AdminDataRequestsController {
   @Post(':requestId')
   @HttpCode(200)
   async close(@CurrentActor() actor: Actor, @Param('requestId', new ZodPipe(Uuid)) id: string, @Body(new ZodPipe(Close)) body: z.infer<typeof Close>) {
-    requireRole(actor, ['admin', 'dpo']);
+    requirePermission(actor, 'privacy');
     return this.db.asEngine(async (trx) => {
       const r = await trx.updateTable('data_requests').set({ status: body.status, completed_at: sql`now()` })
         .where('id', '=', id).where('status', 'in', ['received', 'in_progress']).returning(['id', 'type', 'status', 'user_id']).executeTakeFirst();

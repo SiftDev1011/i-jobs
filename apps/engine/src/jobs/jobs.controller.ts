@@ -20,6 +20,7 @@ const SearchQuery = z.object({
   category: z
     .enum(['engineering', 'data', 'design', 'product', 'marketing', 'sales', 'customer-support', 'writing', 'operations', 'finance', 'hr', 'education', 'health', 'legal', 'ngo', 'internships', 'other'])
     .optional(),
+  country: z.string().regex(/^[A-Za-z]{2}$/, 'Use a 2-letter country code').optional(),
   cursor: z.string().max(500).optional(),
   limit,
 });

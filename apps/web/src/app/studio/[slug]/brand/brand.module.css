@@ -1,0 +1,41 @@
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start}
+.form{display:flex;flex-direction:column;gap:18px;min-width:0}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.h2{font-size:17px;letter-spacing:-0.02em}
+.help{font-size:13.5px;color:var(--mute)}
+.pics{display:grid;grid-template-columns:minmax(0,1fr) 132px;gap:16px;align-items:start}
+.cover{position:relative;aspect-ratio:3.6/1;border-radius:12px;overflow:hidden;background:linear-gradient(120deg, var(--p-deep) 0%, var(--p) 55%, var(--p-tint2) 140%);border:1px solid var(--line)}
+.cover img,.logoBox img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.logoBox{position:relative;aspect-ratio:1;border-radius:22px;overflow:hidden;background:var(--p);color:var(--p-on);display:grid;place-items:center;font-weight:700;font-size:34px;border:1px solid var(--line)}
+.picActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.busy{font-size:13px;color:var(--mute)}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.swatch{width:34px;height:34px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
+.swatch[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink)}
+.colorRow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.colorRow input[type="color"]{width:44px;height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:3px;cursor:pointer}
+.colorRow input[type="text"]{width:120px;margin-top:0;font-family:ui-monospace, Menlo, monospace}
+.advice{font-size:13.5px;color:var(--tag-yellow);background:var(--tag-yellow-bg);border-radius:10px;padding:8px 12px}
+.field{display:flex;flex-direction:column;gap:6px;font-weight:550;font-size:14.5px}
+.field textarea,.field input{margin-top:0}
+.count{font-weight:400;font-size:12.5px;color:var(--mute);align-self:flex-end}
+.save{display:flex;gap:12px;align-items:center;flex-wrap:wrap;position:sticky;bottom:0;background:linear-gradient(180deg, rgba(246,246,249,0), #f6f6f9 30%);padding:14px 0 4px}
+
+/* Live preview */
+.preview{position:sticky;top:20px;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 10px 30px rgba(20,20,60,.06)}
+.pvLabel{font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);padding:10px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+.pvHero{position:relative;height:96px;background:linear-gradient(120deg, var(--p-deep) 0%, var(--p) 55%, var(--p-tint2) 140%)}
+.pvHero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pvBody{padding:0 16px 16px;display:flex;flex-direction:column;gap:8px}
+.pvLogo{width:62px;height:62px;border-radius:15px;border:3px solid #fff;margin-top:-30px;position:relative;overflow:hidden;background:var(--p);color:var(--p-on);display:grid;place-items:center;font-weight:700;font-size:21px;box-shadow:0 4px 14px rgba(20,20,60,.14)}
+.pvLogo img{width:100%;height:100%;object-fit:cover}
+.pvName{font-size:19px;font-weight:700;letter-spacing:-0.03em;line-height:1.15}
+.pvTag{font-size:13.5px;color:var(--ink-2)}
+.pvBtn{align-self:flex-start;background:var(--p);color:var(--p-on);font-weight:650;font-size:13.5px;border-radius:8px;padding:7px 12px}
+.pvTabs{display:flex;gap:14px;border-bottom:1px solid var(--line);font-size:13px;font-weight:600;color:var(--mute);margin-top:4px}
+.pvTabs span{padding:6px 0}
+.pvTabs span:first-child{color:var(--ink);box-shadow:inset 0 -2px 0 var(--p)}
+.pvWelcome{font-size:13px;line-height:1.5;color:var(--ink-2);background:var(--p-tint);border-radius:10px;padding:10px 12px;white-space:pre-wrap;max-height:120px;overflow:hidden}
+.pvLink{font-size:13px;font-weight:600;color:var(--p-text)}
+@media (max-width:1100px){.layout{grid-template-columns:minmax(0,1fr)}.preview{position:static}}
+@media (max-width:640px){.pics{grid-template-columns:minmax(0,1fr)}.logoBox{width:120px}.card{padding:16px}}

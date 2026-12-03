@@ -5,6 +5,7 @@ import { decodeCursor, page } from '../common/cursor';
 import { Problem } from '../common/problem';
 import { Db } from '../db/db.service';
 import { textHash } from '../ingest/scam';
+import { regionsOf } from '../ingest/places';
 
 export interface JobSearch {
   q?: string;
@@ -14,6 +15,8 @@ export interface JobSearch {
   currency: string;
   verified_only: boolean;
   category?: string;
+  /** ISO 3166 alpha-2: only jobs open to people there (worldwide, unrestricted, or that country or its region). */
+  country?: string;
   cursor?: string;
   limit: number;
 }
@@ -56,6 +59,17 @@ export class JobsService {
     if (f.location?.length) q = q.where('j.location_scope', 'in', f.location);
     if (f.employment_type?.length) q = q.where('j.employment_type', 'in', f.employment_type as never[]);
     if (f.category) q = q.where('j.category', '=', f.category);
+    if (f.country) {
+      const code = f.country.toUpperCase();
+      const regions = regionsOf(code);
+      q = q.where((eb) =>
+        eb.or([
+          eb('j.location_scope', 'in', ['worldwide', 'unspecified']),
+          sql<boolean>`${code}::char(2) = ANY(j.allowed_countries)`,
+          ...(regions.length ? [sql<boolean>`j.allowed_regions && ${sql.val(regions)}::text[]`] : []),
+        ]),
+      );
+    }
     if (f.verified_only) q = q.where('j.trust', 'in', ['verified_employer', 'careers_page']);
     if (f.min_pay_monthly) {
       q = q

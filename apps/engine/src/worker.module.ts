@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from './auth/auth.module';
 import { CoreModule } from './core.module';
+import { PlatformModule } from './master/platform.module';
 import { IngestModule } from './ingest/ingest.module';
 import { JobHandlers } from './ingest/scheduler';
 import { MaintenanceService } from './maintenance/maintenance.service';
@@ -14,7 +15,7 @@ import { PrivacyModule } from './privacy/privacy.module';
 
 /** Everything the background worker needs. Later milestones add their processors here. */
 @Module({
-  imports: [CoreModule, AuthModule, IngestModule, ProfileModule, ApplyingModule, CommunitiesModule, NotificationsModule, PartnerModule, PrivacyModule, EmployersModule],
+  imports: [CoreModule, PlatformModule, AuthModule, IngestModule, ProfileModule, ApplyingModule, CommunitiesModule, NotificationsModule, PartnerModule, PrivacyModule, EmployersModule],
   providers: [MaintenanceService, JobHandlers],
   exports: [JobHandlers],
 })

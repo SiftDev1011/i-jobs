@@ -10,7 +10,7 @@ info:
     - **Partner sites** (Remote Hustle, School1, future sites) call from their own servers with
       their site key. To act for one of their users they add `X-Site-User` with that user's id
       on their site.
-    - **Staff tools** call the `/admin` endpoints with a staff user's access token.
+    - **Staff tools** (the Master Workplace) call the `/master` and `/admin` endpoints with a staff user's access token.
 
     ## Conventions
 
@@ -82,6 +82,12 @@ tags:
     description: Calls the engine receives from Paga, Amazon SES and the email relay.
   - name: Admin
     description: Staff only. Moderation, verification, sources, AI budget and payouts.
+  - name: Spaces
+    description: Community spaces at /community/{slug}, the branded home of each community, and the switcher between them.
+  - name: Owner Studio
+    description: For community owners. How the space looks, the job feed they shape, and updates to members.
+  - name: Master
+    description: The Master Workplace. The master and staff with permissions; staff invitations, settings, registration codes, analytics and lists.
 
 paths:
   # ===================================================================== Auth
@@ -97,6 +103,7 @@ paths:
         (development and demos; never in production): checkout is then the web app's `/demo-pay` page.
         `payments` is false while payments aren't set up yet (`PAGA_DRIVER=off`): checkouts answer 503
         `payments_off`, and apps should say payments open soon instead of showing a pay button.
+        `registration_codes` is true when joining a community needs a registration code.
         Cached for a minute.
       security: []
       responses:
@@ -106,13 +113,14 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [phone_sign_in, phone_invites, free_weeks, demo_payments, payments]
+                required: [phone_sign_in, phone_invites, free_weeks, demo_payments, payments, registration_codes]
                 properties:
                   phone_sign_in: { type: boolean }
                   phone_invites: { type: boolean }
                   free_weeks: { type: boolean }
                   demo_payments: { type: boolean }
                   payments: { type: boolean }
+                  registration_codes: { type: boolean, description: Joining a community needs a registration code (the master's switch). }
 
   /auth/codes:
     post:
@@ -422,6 +430,7 @@ paths:
               properties:
                 code: { type: string }
                 via: { type: string, enum: [invite_link, invite_code, bulk_invite, job_finds_page], description: Where they came from. Ignored for Selar codes. }
+                registration_code: { type: string, maxLength: 40, description: 'Needed while the master requires registration codes (`registration_code_required` on the join page), except with a Selar code or for someone who already joined this community with one.' }
       responses:
         '201':
           description: Joined.
@@ -431,6 +440,11 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: Already a member, or the code was already used. `code` is `already_member` or `code_used`.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: '`registration_code_required`, `registration_code_invalid` or `registration_code_used_up`; `errors` names `registration_code`.'
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -463,8 +477,16 @@ paths:
       tags: [Joining]
       operationId: requestToJoin
       summary: Ask to join a community found in search
-      description: Creates a membership waiting for the owner's approval.
+      description: Creates a membership waiting for the owner's approval. A registration code is needed while the master requires them.
       parameters: [{ $ref: '#/components/parameters/CommunityId' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                registration_code: { type: string, maxLength: 40 }
       responses:
         '201':
           description: Requested.
@@ -730,6 +752,7 @@ paths:
         - { name: currency, in: query, schema: { type: string, default: USD } }
         - { name: verified_only, in: query, schema: { type: boolean, default: false } }
         - { name: category, in: query, schema: { type: string }, description: 'customer-support, design, data, writing, engineering, sales, internships' }
+        - { name: country, in: query, schema: { type: string, pattern: '^[A-Za-z]{2}$' }, description: 'ISO 3166 alpha-2. Only jobs open to people in that country: worldwide or unrestricted remote, or restricted to that country or its region (e.g. Africa, EMEA).' }
         - { $ref: '#/components/parameters/Cursor' }
         - { $ref: '#/components/parameters/Limit' }
       responses:
@@ -2494,6 +2517,803 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
 
+  # ======================================================== Community spaces
+  /spaces/{slug}:
+    get:
+      tags: [Spaces]
+      operationId: getSpace
+      security: [{}, { userToken: [] }, { siteKey: [] }]
+      summary: A community's space
+      description: |
+        The branded space at /community/{slug}. Anyone can see a live community's brand and about
+        (never its price); `viewer` says how the signed-in person relates to it. `welcome_message`
+        is for members and the owner only. `member_count` is null under 10 members.
+        A community waiting for approval is visible only to its owner.
+      parameters: [{ $ref: '#/components/parameters/SpaceSlug' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Space' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /spaces/{slug}/jobs:
+    get:
+      tags: [Spaces]
+      operationId: getSpaceFeed
+      security: [{}, { userToken: [] }, { siteKey: [] }]
+      summary: The job feed the owner shaped
+      description: |
+        Members and the owner get every page. On the first page without a search, the owner's
+        pinned picks come in `pinned` (with the owner's note); `items` are the community's own
+        posts and jobs matching its focus, newest first, minus anything pinned or hidden.
+        Everyone else gets a preview of 6 jobs (`preview` true, no further pages).
+      parameters:
+        - { $ref: '#/components/parameters/SpaceSlug' }
+        - { name: q, in: query, schema: { type: string, maxLength: 200 } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SpaceFeed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /spaces/{slug}/announcements:
+    get:
+      tags: [Spaces]
+      operationId: getSpaceAnnouncements
+      security: [{}, { userToken: [] }, { siteKey: [] }]
+      summary: The owner's updates, pinned first (members and the owner)
+      parameters: [{ $ref: '#/components/parameters/SpaceSlug' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Announcement' } }
+        '403':
+          description: '`members_only`.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /me/spaces:
+    get:
+      tags: [Spaces]
+      operationId: listMySpaces
+      summary: The spaces I'm in or own, for the switcher
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/MySpace' } }
+
+  /media/{mediaId}:
+    get:
+      tags: [Spaces]
+      operationId: getMedia
+      security: []
+      summary: A community picture (logo or cover)
+      description: Each upload has its own id, so responses are cached for a year.
+      parameters: [{ name: mediaId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200':
+          description: The picture.
+          content:
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /owner/communities/{communityId}/brand:
+    get:
+      tags: [Owner Studio]
+      operationId: getCommunityBrand
+      summary: How the space looks
+      parameters: [{ $ref: '#/components/parameters/CommunityId' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Brand' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Owner Studio]
+      operationId: updateCommunityBrand
+      summary: Change the tagline, colour or welcome, or remove a picture
+      parameters: [{ $ref: '#/components/parameters/CommunityId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tagline: { type: [string, 'null'], maxLength: 120 }
+                accent_color: { type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$' }
+                welcome_message: { type: [string, 'null'], maxLength: 2000 }
+                remove_logo: { type: boolean }
+                remove_cover: { type: boolean }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Brand' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /owner/communities/{communityId}/media/uploads:
+    post:
+      tags: [Owner Studio]
+      operationId: startCommunityImageUpload
+      summary: A signed link to upload a logo (2 MB) or cover picture (5 MB)
+      description: PUT the file to `upload_url` with its Content-Type, then call `POST .../media` with `upload_id`.
+      parameters: [{ $ref: '#/components/parameters/CommunityId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, content_type, size_bytes]
+              properties:
+                kind: { type: string, enum: [logo, cover] }
+                content_type: { type: string, enum: [image/png, image/jpeg, image/webp] }
+                size_bytes: { type: integer }
+      responses:
+        '201':
+          description: Upload here.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [upload_id, upload_url]
+                properties:
+                  upload_id: { type: string }
+                  upload_url: { type: string, format: uri }
+                  expires_at: { type: string, format: date-time }
+        '422':
+          description: '`file_too_big`.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /owner/communities/{communityId}/media:
+    post:
+      tags: [Owner Studio]
+      operationId: finishCommunityImageUpload
+      summary: Use the uploaded picture
+      description: Checks the file really is a PNG, JPEG or WebP picture, then makes it the logo or cover (the old one is removed).
+      parameters: [{ $ref: '#/components/parameters/CommunityId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [upload_id]
+              properties:
+                upload_id: { type: string }
+      responses:
+        '201':
+          description: In use.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, kind, url]
+                properties:
+                  id: { type: string, format: uuid }
+                  kind: { type: string, enum: [logo, cover] }
+                  url: { type: string, format: uri }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`upload_missing`: the file hasn''t arrived yet.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: '`invalid_image`.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /owner/communities/{communityId}/feed:
+    get:
+      tags: [Owner Studio]
+      operationId: getCommunityFeedSettings
+      summary: The feed's focus, pins, hidden jobs and a preview
+      parameters: [{ $ref: '#/components/parameters/CommunityId' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StudioFeed' }
+    put:
+      tags: [Owner Studio]
+      operationId: setCommunityFeedFocus
+      summary: Choose what the feed focuses on
+      description: Empty lists mean any. The community's own posts always show.
+      parameters: [{ $ref: '#/components/parameters/CommunityId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FeedFocus' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StudioFeed' }
+
+  /owner/communities/{communityId}/picks:
+    post:
+      tags: [Owner Studio]
+      operationId: pickCommunityJob
+      summary: Pin a job (up to 12, with a note) or hide it from the feed
+      parameters: [{ $ref: '#/components/parameters/CommunityId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [job_id, kind]
+              properties:
+                job_id: { type: string, format: uuid }
+                kind: { type: string, enum: [pinned, hidden] }
+                note: { type: [string, 'null'], maxLength: 280 }
+      responses:
+        '204': { description: Done. }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`too_many_pinned`.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /owner/communities/{communityId}/picks/{jobId}:
+    delete:
+      tags: [Owner Studio]
+      operationId: unpickCommunityJob
+      summary: Unpin or unhide a job
+      parameters: [{ $ref: '#/components/parameters/CommunityId' }, { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '204': { description: Done. }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /owner/communities/{communityId}/announcements:
+    get:
+      tags: [Owner Studio]
+      operationId: listCommunityAnnouncements
+      summary: Updates posted to members
+      parameters: [{ $ref: '#/components/parameters/CommunityId' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Announcement' } }
+    post:
+      tags: [Owner Studio]
+      operationId: postCommunityAnnouncement
+      summary: Post an update
+      description: Members (paying, on a free week or in their grace days) get an in-app notice. One update can be pinned; pinning another unpins it. Up to 10 a day.
+      parameters: [{ $ref: '#/components/parameters/CommunityId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, body]
+              properties:
+                title: { type: string, minLength: 3, maxLength: 120 }
+                body: { type: string, minLength: 1, maxLength: 4000 }
+                pinned: { type: boolean, default: false }
+      responses:
+        '201':
+          description: Posted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Announcement' }
+        '409':
+          description: '`community_not_live` or `too_many_updates`.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /owner/communities/{communityId}/announcements/{announcementId}:
+    patch:
+      tags: [Owner Studio]
+      operationId: editCommunityAnnouncement
+      summary: Edit, pin or unpin an update
+      parameters: [{ $ref: '#/components/parameters/CommunityId' }, { name: announcementId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string, minLength: 3, maxLength: 120 }
+                body: { type: string, minLength: 1, maxLength: 4000 }
+                pinned: { type: boolean }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Announcement' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Owner Studio]
+      operationId: deleteCommunityAnnouncement
+      summary: Delete an update
+      parameters: [{ $ref: '#/components/parameters/CommunityId' }, { name: announcementId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '204': { description: Deleted. }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ======================================================== Master Workplace
+  /master/me:
+    get:
+      tags: [Master]
+      operationId: getMasterMe
+      summary: Who is signed in to the Master Workplace
+      description: The master gets every permission. `all_permissions` names each permission in words.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user_id, is_master, permissions, all_permissions]
+                properties:
+                  user_id: { type: string, format: uuid }
+                  is_master: { type: boolean }
+                  permissions: { type: array, items: { $ref: '#/components/schemas/StaffPermission' } }
+                  all_permissions: { type: object, additionalProperties: { type: string } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /master/overview:
+    get:
+      tags: [Master]
+      operationId: getMasterOverview
+      summary: Analytics for the overview (permission `analytics`)
+      description: |
+        Headline figures for the range with the range before it, series per Lagos day (per week for
+        365 days, weeks starting Monday), figures right now, and breakdowns. Money is in kobo.
+        `platform_revenue_kobo` is i-jobs' share from the ledger.
+      parameters:
+        - { name: range, in: query, schema: { type: string, enum: ['7', '30', '90', '365'], default: '30' }, description: Days. }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MasterOverview' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /master/staff:
+    get:
+      tags: [Master]
+      operationId: listStaff
+      summary: The team and open invitations (master only)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [members, invites]
+                properties:
+                  members: { type: array, items: { $ref: '#/components/schemas/StaffMember' } }
+                  invites: { type: array, items: { $ref: '#/components/schemas/StaffInvite' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /master/staff/invites:
+    post:
+      tags: [Master]
+      operationId: inviteStaff
+      summary: Invite someone to the team (master only)
+      description: |
+        Emails a link to `/master/invite/{token}` on the web app, valid for 7 days. The person signs
+        in with that email address and accepts. A new invitation to the same address replaces an
+        open one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, permissions]
+              properties:
+                email: { type: string, format: email }
+                permissions: { type: array, items: { $ref: '#/components/schemas/StaffPermission' } }
+      responses:
+        '201':
+          description: Invited.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffInvite' }
+        '409':
+          description: '`already_staff`.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /master/staff/invites/{inviteId}:
+    delete:
+      tags: [Master]
+      operationId: revokeStaffInvite
+      summary: Cancel an invitation (master only)
+      parameters: [{ name: inviteId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '204': { description: Cancelled. }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /master/staff/{userId}:
+    put:
+      tags: [Master]
+      operationId: setStaffPermissions
+      summary: Change what a staff member can do (master only)
+      parameters: [{ name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [permissions]
+              properties:
+                permissions: { type: array, items: { $ref: '#/components/schemas/StaffPermission' } }
+      responses:
+        '200':
+          description: Changed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffMember' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Master]
+      operationId: removeStaff
+      summary: Take someone off the team (master only)
+      description: Their staff access ends with their next request. The master can't be removed.
+      parameters: [{ name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '204': { description: Removed. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /master/activity:
+    get:
+      tags: [Master]
+      operationId: listStaffActivity
+      summary: Everything staff did, newest first (master only)
+      parameters:
+        - { name: actor, in: query, schema: { type: string, format: uuid }, description: One staff member. }
+        - { name: action, in: query, schema: { type: string }, description: 'Actions starting with this, e.g. `staff.` or `community.`' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Page' }
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/ActivityEntry' } }
+
+  /master/invites/{token}:
+    get:
+      tags: [Master]
+      operationId: getStaffInvite
+      summary: An invitation, for the page that accepts it
+      description: Any signed-in user with the link. `email_matches` says whether they signed in with the invited address.
+      parameters: [{ name: token, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [email, permissions, email_matches]
+                properties:
+                  email: { type: string }
+                  permissions: { type: array, items: { $ref: '#/components/schemas/StaffPermission' } }
+                  invited_by: { type: [string, 'null'], description: First name. }
+                  expires_at: { type: string, format: date-time }
+                  email_matches: { type: boolean }
+        '404':
+          description: '`invite_not_found` or `invite_expired`.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /master/invites/{token}/accept:
+    post:
+      tags: [Master]
+      operationId: acceptStaffInvite
+      summary: Accept an invitation and join the team
+      parameters: [{ name: token, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200':
+          description: Joined.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffMember' }
+        '403':
+          description: '`invite_email_mismatch`: signed in with a different email address.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /master/settings:
+    get:
+      tags: [Master]
+      operationId: getPlatformSettings
+      summary: Platform switches (any staff member)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformSettings' }
+
+  /master/settings/{key}:
+    put:
+      tags: [Master]
+      operationId: setPlatformSetting
+      summary: Change a switch (master only)
+      parameters: [{ name: key, in: path, required: true, schema: { type: string, enum: [registration_codes_required] } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value]
+              properties:
+                value: { description: 'The new value: true or false for `registration_codes_required`.' }
+      responses:
+        '200':
+          description: All settings after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformSettings' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /master/codes:
+    get:
+      tags: [Master]
+      operationId: listRegistrationCodes
+      summary: Registration codes (permission `codes`)
+      parameters:
+        - { name: q, in: query, schema: { type: string }, description: 'Code, label or community name.' }
+        - { name: status, in: query, schema: { type: string, enum: [active, disabled, expired, used_up] } }
+        - { name: community_id, in: query, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Page' }
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/RegistrationCode' } }
+                      summary:
+                        type: object
+                        properties:
+                          total: { type: integer }
+                          active: { type: integer }
+                          uses: { type: integer }
+    post:
+      tags: [Master]
+      operationId: createRegistrationCodes
+      summary: Make registration codes (permission `codes`)
+      description: One code with exact text (`code`), or `count` generated codes like `PREFIX-7K4P9Q`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code: { type: string, minLength: 4, maxLength: 40, pattern: '^[A-Za-z0-9-]+$' }
+                count: { type: integer, minimum: 1, maximum: 500, default: 1 }
+                prefix: { type: string, maxLength: 12 }
+                label: { type: string, maxLength: 120 }
+                community_id: { type: [string, 'null'], format: uuid, description: Leave out for any community. }
+                max_uses: { type: integer, minimum: 1, maximum: 100000, default: 1 }
+                expires_at: { type: [string, 'null'], format: date-time }
+      responses:
+        '201':
+          description: Made.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/RegistrationCode' } }
+        '409':
+          description: '`code_taken`.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /master/codes/{codeId}/uses:
+    get:
+      tags: [Master]
+      operationId: listRegistrationCodeUses
+      summary: Who used a code (first names) and where
+      parameters: [{ name: codeId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, items]
+                properties:
+                  code: { $ref: '#/components/schemas/RegistrationCode' }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        first_name: { type: [string, 'null'] }
+                        community: { type: object, properties: { id: { type: string, format: uuid }, name: { type: string } } }
+                        used_at: { type: string, format: date-time }
+
+  /master/codes/{codeId}/disable:
+    post:
+      tags: [Master]
+      operationId: disableRegistrationCode
+      summary: Switch a code off
+      parameters: [{ name: codeId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200':
+          description: Switched off.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegistrationCode' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /master/codes/{codeId}/enable:
+    post:
+      tags: [Master]
+      operationId: enableRegistrationCode
+      summary: Switch a code back on
+      parameters: [{ name: codeId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200':
+          description: Switched on.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegistrationCode' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /master/communities:
+    get:
+      tags: [Master]
+      operationId: listAllCommunities
+      summary: Every community (permission `communities`, `moderation`, `payouts` or `codes`)
+      parameters:
+        - { name: q, in: query, schema: { type: string }, description: 'Name, slug or owner email.' }
+        - { name: status, in: query, schema: { type: string, enum: [active, banned, pending_review, suspended] } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Page' }
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/MasterCommunity' } }
+                      counts: { type: object, additionalProperties: { type: integer } }
+
+  /master/communities/{communityId}:
+    get:
+      tags: [Master]
+      operationId: getMasterCommunity
+      summary: One community with its owner, members and money
+      parameters: [{ $ref: '#/components/parameters/CommunityId' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MasterCommunityDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /master/people:
+    get:
+      tags: [Master]
+      operationId: searchPeople
+      summary: Find people by name, email, phone or id (permission `support` or `privacy`)
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/MasterPerson' } }
+
+  /master/payments:
+    get:
+      tags: [Master]
+      operationId: listAllPayments
+      summary: Every payment (permission `payouts`)
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [failed, pending, refunded, reversed, succeeded] } }
+        - { name: purpose, in: query, schema: { type: string, enum: [membership, code_batch] } }
+        - { name: q, in: query, schema: { type: string }, description: 'Community name or Paga reference.' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Page' }
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/MasterPayment' } }
+                      last_30_days:
+                        type: object
+                        additionalProperties: { type: object, properties: { count: { type: integer }, kobo: { type: integer } } }
+
 webhooks:
   applicationStatusChanged:
     post:
@@ -2563,6 +3383,12 @@ components:
         id to act for one of your users. Requests only ever see that site's rows.
 
   parameters:
+    SpaceSlug:
+      name: slug
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[a-z0-9-]{3,40}$' }
+      description: The community's link name, e.g. lagos-tech-hustlers.
     LinkToken:
       name: token
       in: path
@@ -2627,6 +3453,11 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
     NotFound:
       description: Not found, or not visible to this caller.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Signed in, but not allowed. `code` is `staff_only`, `permission_required` or `master_only`.
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -2710,9 +3541,394 @@ components:
           type: [string, 'null']
           enum: [admin, support, moderator, finance, dpo, null]
           description: Which staff tools this person can use. Null for everyone else.
+        staff:
+          description: The Master Workplace (/master) for staff. Null for everyone else.
+          oneOf:
+            - type: object
+              required: [is_master, permissions]
+              properties:
+                is_master: { type: boolean }
+                permissions: { type: array, items: { $ref: '#/components/schemas/StaffPermission' } }
+            - type: 'null'
         is_employer: { type: boolean, description: Has confirmed a work email at a company. }
         relay_address: { type: [string, 'null'], examples: ['ada.okafor@apply.ijobs.example'] }
         active_membership: { oneOf: [{ $ref: '#/components/schemas/Membership' }, { type: 'null' }] }
+
+    StaffPermission:
+      type: string
+      enum: [communities, moderation, payouts, support, privacy, sources, codes, analytics]
+
+    StaffMember:
+      type: object
+      required: [user_id, is_master, permissions]
+      properties:
+        user_id: { type: string, format: uuid }
+        name: { type: [string, 'null'] }
+        email: { type: [string, 'null'] }
+        is_master: { type: boolean }
+        permissions: { type: array, items: { $ref: '#/components/schemas/StaffPermission' } }
+        joined_at: { type: string, format: date-time }
+        invited_by: { type: [string, 'null'], description: First name. }
+        last_active_at: { type: [string, 'null'], format: date-time }
+
+    StaffInvite:
+      type: object
+      required: [id, email, permissions, expires_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        permissions: { type: array, items: { $ref: '#/components/schemas/StaffPermission' } }
+        expires_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        invited_by: { type: [string, 'null'] }
+
+    ActivityEntry:
+      type: object
+      required: [id, at, action]
+      properties:
+        id: { type: string }
+        at: { type: string, format: date-time }
+        action: { type: string, examples: [community.approved, staff.invited, registration_codes.created] }
+        actor: { oneOf: [{ type: object, properties: { user_id: { type: string, format: uuid }, name: { type: [string, 'null'] }, email: { type: [string, 'null'] } } }, { type: 'null' }] }
+        subject_type: { type: [string, 'null'] }
+        subject_id: { type: [string, 'null'] }
+        meta: { type: object }
+
+    PlatformSettings:
+      type: object
+      required: [registration_codes_required]
+      properties:
+        registration_codes_required: { type: boolean, description: Joining a community needs a registration code (Selar codes still work on their own). }
+
+    RegistrationCode:
+      type: object
+      required: [id, code, status, max_uses, used_count]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, examples: [LAGOS-7K4P9Q] }
+        label: { type: [string, 'null'] }
+        status: { type: string, enum: [active, disabled, expired, used_up] }
+        community: { oneOf: [{ type: object, properties: { id: { type: string, format: uuid }, name: { type: string } } }, { type: 'null' }], description: Null works for any community. }
+        max_uses: { type: integer }
+        used_count: { type: integer }
+        expires_at: { type: [string, 'null'], format: date-time }
+        disabled_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+        created_by: { type: [string, 'null'], description: First name. }
+
+    Compared:
+      type: object
+      required: [value, previous]
+      properties:
+        value: { type: number }
+        previous: { type: number, description: The same length of time just before. }
+
+    KeyCount:
+      type: object
+      required: [key, count]
+      properties:
+        key: { type: string }
+        count: { type: integer }
+
+    MasterOverview:
+      type: object
+      required: [range, unit, kpis, now, series, breakdowns]
+      properties:
+        range: { type: integer }
+        unit: { type: string, enum: [day, week] }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        timezone: { type: string }
+        kpis:
+          type: object
+          properties:
+            new_users: { $ref: '#/components/schemas/Compared' }
+            new_memberships: { $ref: '#/components/schemas/Compared' }
+            revenue_kobo: { $ref: '#/components/schemas/Compared' }
+            platform_revenue_kobo: { $ref: '#/components/schemas/Compared' }
+            applications_sent: { $ref: '#/components/schemas/Compared' }
+            new_jobs: { $ref: '#/components/schemas/Compared' }
+            partner_links: { $ref: '#/components/schemas/Compared' }
+        now:
+          type: object
+          description: users, paying_members, on_trial, communities, communities_waiting, live_jobs, review_queue, open_tickets, payouts_due_kobo, active_codes.
+          additionalProperties: { type: number }
+        series:
+          type: object
+          description: One number per label (a Lagos day, or the Monday of a week).
+          properties:
+            labels: { type: array, items: { type: string, format: date } }
+            signups: { type: array, items: { type: number } }
+            memberships: { type: array, items: { type: number } }
+            revenue_kobo: { type: array, items: { type: number } }
+            platform_revenue_kobo: { type: array, items: { type: number } }
+            failed_payments: { type: array, items: { type: number } }
+            applications_sent: { type: array, items: { type: number } }
+            new_jobs: { type: array, items: { type: number } }
+            ai_tokens: { type: array, items: { type: number } }
+            registration_code_uses: { type: array, items: { type: number } }
+        breakdowns:
+          type: object
+          properties:
+            top_communities:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+                  slug: { type: string }
+                  status: { type: string }
+                  members: { type: integer }
+                  revenue_kobo: { type: integer }
+            membership_status: { type: array, items: { $ref: '#/components/schemas/KeyCount' } }
+            live_jobs_by_source: { type: array, items: { $ref: '#/components/schemas/KeyCount' } }
+            application_outcomes: { type: array, items: { $ref: '#/components/schemas/KeyCount' } }
+            partner_sites:
+              type: array
+              items:
+                type: object
+                properties:
+                  key: { type: string }
+                  count: { type: integer }
+                  recent: { type: integer }
+            join_sources: { type: array, items: { $ref: '#/components/schemas/KeyCount' } }
+            payments_by_purpose:
+              type: array
+              items:
+                type: object
+                properties:
+                  key: { type: string }
+                  count: { type: integer }
+                  kobo: { type: integer }
+
+    MasterCommunity:
+      type: object
+      required: [id, name, slug, status]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        status: { type: string, enum: [active, banned, pending_review, suspended] }
+        verified: { type: boolean }
+        strikes: { type: integer }
+        price: { $ref: '#/components/schemas/Money' }
+        billing_period: { type: string }
+        owner: { type: object, properties: { name: { type: [string, 'null'] }, email: { type: [string, 'null'] } } }
+        members: { type: integer, description: Paying and on trial. }
+        revenue_kobo: { type: integer }
+        created_at: { type: string, format: date-time }
+
+    MasterCommunityDetail:
+      type: object
+      required: [id, name, slug, status, owner]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        description: { type: [string, 'null'] }
+        status: { type: string }
+        verified: { type: boolean }
+        verified_at: { type: [string, 'null'], format: date-time }
+        strikes: { type: integer }
+        ban_reason: { type: [string, 'null'] }
+        banned_at: { type: [string, 'null'], format: date-time }
+        price: { $ref: '#/components/schemas/Money' }
+        billing_period: { type: string }
+        platform_share_bps: { type: integer }
+        trial_enabled: { type: boolean }
+        approval_required: { type: boolean }
+        invite_code: { type: string }
+        proof_links: { type: array, items: { type: string } }
+        created_at: { type: string, format: date-time }
+        owner: { type: object, properties: { id: { type: string, format: uuid }, name: { type: [string, 'null'] }, email: { type: [string, 'null'] }, phone: { type: [string, 'null'] } } }
+        members: { type: object, additionalProperties: { type: integer }, description: Count per membership status. }
+        money: { type: object, properties: { revenue_kobo: { type: integer }, platform_revenue_kobo: { type: integer }, owner_earned_kobo: { type: integer } } }
+        recent_payments: { type: array, items: { $ref: '#/components/schemas/MasterPayment' } }
+        verification: { type: [object, 'null'] }
+        registration_codes: { type: object, properties: { count: { type: integer }, uses: { type: integer } } }
+
+    MasterPerson:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: [string, 'null'] }
+        email: { type: [string, 'null'] }
+        phone: { type: [string, 'null'] }
+        status: { type: string }
+        age_band: { type: string }
+        deleted: { type: boolean }
+        joined_at: { type: string, format: date-time }
+        is_staff: { type: boolean }
+        is_owner: { type: boolean }
+        memberships: { type: array, items: { type: object, properties: { community: { type: object, properties: { id: { type: string }, name: { type: string } } }, status: { type: string } } } }
+        sites: { type: array, items: { type: string } }
+
+    MasterPayment:
+      type: object
+      required: [id, purpose, status, amount_kobo]
+      properties:
+        id: { type: string, format: uuid }
+        purpose: { type: string, enum: [membership, code_batch] }
+        status: { type: string }
+        amount_kobo: { type: integer }
+        provider: { type: string }
+        provider_ref: { type: [string, 'null'] }
+        failure_reason: { type: [string, 'null'] }
+        payer: { type: [string, 'null'], description: First name. }
+        community: { oneOf: [{ type: object, properties: { id: { type: string }, name: { type: string } } }, { type: 'null' }] }
+        created_at: { type: string, format: date-time }
+        paid_at: { type: [string, 'null'], format: date-time }
+
+    Space:
+      type: object
+      required: [id, name, slug, status, brand, viewer, join_path]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        description: { type: [string, 'null'] }
+        tagline: { type: [string, 'null'] }
+        status: { type: string, enum: [active, pending_review, suspended, banned] }
+        verified: { type: boolean }
+        brand: { $ref: '#/components/schemas/SpaceBrand' }
+        owner_first_name: { type: [string, 'null'] }
+        member_count: { type: [integer, 'null'], description: Null under 10 members. }
+        join_path: { type: string, examples: [/join/lagos-tech-hustlers] }
+        viewer:
+          type: object
+          required: [role]
+          properties:
+            role: { type: string, enum: [owner, member, pending, visitor] }
+            membership:
+              oneOf:
+                - type: object
+                  properties:
+                    id: { type: string, format: uuid }
+                    status: { type: string }
+                - type: 'null'
+        welcome_message: { type: [string, 'null'], description: Members and the owner only. }
+
+    SpaceBrand:
+      type: object
+      properties:
+        accent_color: { type: [string, 'null'], examples: ['#0e7c66'] }
+        logo_url: { type: [string, 'null'], format: uri }
+        cover_url: { type: [string, 'null'], format: uri }
+
+    SpaceJob:
+      allOf:
+        - { $ref: '#/components/schemas/JobSummary' }
+        - type: object
+          properties:
+            from_community: { type: boolean, description: Posted by this community. }
+            note: { type: [string, 'null'], description: The owner's note on a pinned job. }
+
+    SpaceFeed:
+      type: object
+      required: [pinned, items, preview]
+      properties:
+        pinned: { type: array, items: { $ref: '#/components/schemas/SpaceJob' } }
+        items: { type: array, items: { $ref: '#/components/schemas/SpaceJob' } }
+        next_cursor: { type: [string, 'null'] }
+        preview: { type: boolean, description: 'True for people who aren''t members: 6 jobs and no more pages.' }
+        focus: { $ref: '#/components/schemas/FeedFocus' }
+
+    FeedFocus:
+      type: object
+      properties:
+        categories: { type: array, maxItems: 17, items: { type: string, enum: [engineering, data, design, product, marketing, sales, customer-support, writing, operations, finance, hr, education, health, legal, ngo, internships, other] } }
+        keywords: { type: array, maxItems: 15, items: { type: string, maxLength: 40 } }
+        exclude_keywords: { type: array, maxItems: 15, items: { type: string, maxLength: 40 } }
+        countries: { type: array, maxItems: 10, items: { type: string, pattern: '^[A-Za-z]{2}$' }, description: Jobs open to people in these countries (worldwide jobs always count). }
+        employment_types: { type: array, items: { type: string, enum: [full_time, part_time, contract, freelance, internship, graduate, temporary] } }
+
+    StudioFeed:
+      type: object
+      required: [focus, pinned, hidden, preview]
+      properties:
+        slug: { type: string }
+        focus: { $ref: '#/components/schemas/FeedFocus' }
+        pinned:
+          type: array
+          items:
+            type: object
+            properties:
+              job_id: { type: string, format: uuid }
+              title: { type: string }
+              company_name: { type: string }
+              note: { type: [string, 'null'] }
+              live: { type: boolean }
+              created_at: { type: string, format: date-time }
+        hidden:
+          type: array
+          items:
+            type: object
+            properties:
+              job_id: { type: string, format: uuid }
+              title: { type: string }
+              company_name: { type: string }
+              live: { type: boolean }
+              created_at: { type: string, format: date-time }
+        preview:
+          type: object
+          properties:
+            pinned: { type: array, items: { $ref: '#/components/schemas/SpaceJob' } }
+            items: { type: array, items: { $ref: '#/components/schemas/SpaceJob' } }
+            next_cursor: { type: [string, 'null'] }
+        max_pinned: { type: integer }
+
+    Announcement:
+      type: object
+      required: [id, title, body, pinned, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        body: { type: string }
+        pinned: { type: boolean }
+        author: { type: [string, 'null'], description: First name. }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    MySpace:
+      type: object
+      required: [id, name, slug, role, brand]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        tagline: { type: [string, 'null'] }
+        status: { type: string }
+        brand: { $ref: '#/components/schemas/SpaceBrand' }
+        role: { type: string, enum: [owner, member, pending] }
+        membership:
+          oneOf:
+            - type: object
+              properties:
+                id: { type: string, format: uuid }
+                status: { type: string }
+            - type: 'null'
+
+    Brand:
+      type: object
+      required: [name, slug, space_url, image_limits]
+      properties:
+        name: { type: string }
+        slug: { type: string }
+        description: { type: [string, 'null'] }
+        tagline: { type: [string, 'null'] }
+        accent_color: { type: [string, 'null'] }
+        welcome_message: { type: [string, 'null'] }
+        logo_url: { type: [string, 'null'], format: uri }
+        cover_url: { type: [string, 'null'], format: uri }
+        space_url: { type: string, format: uri }
+        image_limits:
+          type: object
+          properties:
+            logo_bytes: { type: integer }
+            cover_bytes: { type: integer }
+            types: { type: array, items: { type: string } }
 
     ConsentPurpose:
       type: string
@@ -2755,6 +3971,7 @@ components:
         billing_period: { type: string, enum: [monthly, quarterly, yearly] }
         trial_available: { type: boolean, description: The owner offers trials. Whether this person can still have one is checked at start. }
         approval_required: { type: boolean }
+        registration_code_required: { type: boolean, description: Ask for a registration code when joining (see `POST /join`). }
 
     CommunityListing:
       type: object
@@ -2764,6 +3981,8 @@ components:
         slug: { type: string }
         member_count: { type: integer }
         verified: { type: boolean }
+        tagline: { type: [string, 'null'] }
+        brand: { $ref: '#/components/schemas/SpaceBrand' }
 
     Membership:
       type: object
@@ -3083,6 +4302,7 @@ components:
 
     OwnerCommunity:
       type: object
+      required: [id, name, slug, status, invite_code]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -3091,7 +4311,8 @@ components:
         status: { type: string, enum: [pending_review, active, suspended, banned] }
         invite_code: { type: string, examples: [LTH-2048] }
         join_url: { type: string, format: uri, examples: ['https://ijobs.example/join/lagos-tech'] }
-        job_finds_url: { type: string, format: uri }
+        space_url: { type: string, format: uri, description: 'The community''s space: /community/{slug}.' }
+        job_finds_url: { type: string, format: uri, description: The same as `space_url` (the space is the free-to-view job finds page). }
         price: { $ref: '#/components/schemas/Money' }
         billing_period: { type: string, enum: [monthly, quarterly, yearly] }
         platform_share_percent: { type: number }

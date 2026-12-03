@@ -71,7 +71,7 @@ export async function signedInPage(browser: Browser, email: string, next = '/app
 /** Collects page crashes and server errors so a test can assert there were none. */
 export function watchErrors(page: Page) {
   const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(`page error: ${e.message}`));
+  page.on('pageerror', (e) => errors.push(`page error on ${new URL(page.url()).pathname}: ${e.message}`));
   page.on('response', (r) => { if (r.status() >= 500) errors.push(`${r.status()} ${r.url()}`); });
   (page as Page & { errors: string[] }).errors = errors;
   return errors;

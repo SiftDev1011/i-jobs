@@ -1,0 +1,57 @@
+/* The Owner Studio: the owner's workspace, in their community's colours (--space… from lib/brand.ts). */
+.shell{min-height:100svh;display:grid;grid-template-columns:256px minmax(0,1fr);background:#f6f6f9}
+.side{position:sticky;top:0;height:100svh;display:flex;flex-direction:column;gap:14px;background:#fff;border-right:1px solid var(--line);padding:max(18px, env(safe-area-inset-top, 0px)) 12px 14px max(12px, env(safe-area-inset-left, 0px));overflow-y:auto;z-index:40}
+.brand{display:flex;align-items:center;gap:11px;padding:2px 6px}
+.mark{flex:none;width:40px;height:40px;border-radius:11px;display:grid;place-items:center;overflow:hidden;background:var(--space);color:var(--space-on);font-weight:700;font-size:15px}
+.mark img{width:100%;height:100%;object-fit:cover}
+.brandText{min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.brandText b{font-size:15px;font-weight:650;letter-spacing:-0.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brandText span{font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--space-text)}
+.switch{font-size:13px;margin:0 6px}
+.switch summary{cursor:pointer;color:var(--mute);width:max-content}
+.switch summary:hover{color:var(--ink)}
+.switch ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
+.switch a{display:block;padding:6px 8px;border-radius:7px;color:var(--ink-2)}
+.switch a:hover{background:var(--soft)}
+.nav{display:flex;flex-direction:column;gap:12px;flex:1}
+.group{display:flex;flex-direction:column;gap:1px}
+.label{font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--mute);padding:4px 10px}
+.item{position:relative;display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;font-size:14.5px;font-weight:500;color:var(--ink-2)}
+.item svg{flex:none;color:var(--mute)}
+.item:hover{background:var(--soft);color:var(--ink)}
+.on,.on:hover{background:var(--space-tint);color:var(--space-text);font-weight:600}
+.on svg,.on:hover svg{color:var(--space-text)}
+.new{margin-left:auto;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:var(--space);color:var(--space-on);border-radius:999px;padding:1px 7px}
+.foot{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.view{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--space);color:var(--space-on);font-weight:650;font-size:14px;border-radius:9px;padding:9px 12px}
+.view:hover{filter:brightness(.94)}
+.small{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mute);padding:0 4px}
+.small a:hover,.small button:hover{color:var(--ink)}
+.small button{border:none;background:none;color:inherit;font:inherit;padding:0;cursor:pointer}
+.scrim{display:none}
+.main{min-width:0;display:flex;flex-direction:column}
+.top{display:none}
+.work{width:100%;max-width:1120px;padding:28px max(28px, env(safe-area-inset-right, 0px)) 80px 28px;display:flex;flex-direction:column;gap:22px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--space-text);margin-bottom:6px}
+.title{font-size:clamp(24px, 2.6vw, 30px);line-height:1.15;letter-spacing:-0.035em}
+.lead{color:var(--ink-2);margin-top:6px;max-width:66ch;font-size:15px}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media (max-width:899px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .side{position:fixed;left:0;top:0;bottom:0;width:min(300px, 86vw);height:auto;transform:translateX(-102%);visibility:hidden;transition:transform .28s var(--ease), visibility 0s linear .28s}
+  .sideOpen{transform:none;visibility:visible;transition:transform .28s var(--ease);box-shadow:0 0 40px rgba(0,0,0,.2)}
+  .scrim{display:block;position:fixed;inset:0;z-index:35;border:none;background:rgba(10,10,20,.4)}
+  .top{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:30;height:calc(56px + env(safe-area-inset-top, 0px));padding:env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px));background:#fff;border-bottom:1px solid var(--line)}
+  .menuBtn{border:none;background:transparent;width:40px;height:40px;border-radius:8px;display:grid;place-items:center;color:var(--ink)}
+  .topName{flex:1;min-width:0;font-weight:650;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .topView{font-size:13.5px;font-weight:600;background:var(--space);color:var(--space-on);padding:7px 12px;border-radius:8px;white-space:nowrap}
+  .work{padding:20px max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px))}
+}
+
+/* Buttons and controls take the community's colour inside the Studio. */
+.shell :global(.btn-green){background:var(--space);color:var(--space-on)}
+.shell :global(.btn-green:hover:not(:disabled)){background:var(--space);filter:brightness(.92)}
+.shell :global(.btn-line){background:var(--space-tint);color:var(--space-text)}
+.shell :global(.btn-line:hover){background:var(--space-tint-2)}
+.shell :global(.input:focus){border-color:var(--space);box-shadow:0 0 0 3px var(--space-tint-2)}

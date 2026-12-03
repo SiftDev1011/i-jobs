@@ -78,7 +78,7 @@ describe('Communities and money', () => {
 
   it('members find it (no prices), see the price on the join page, and join', async () => {
     const found = (await ctx.http().get('/v1/communities?q=Lagos Tech').expect(200)).body.items.find((c: any) => c.id === community.id);
-    expect(found).toEqual({ id: community.id, name: 'Lagos Tech Hub', slug: community.slug, member_count: 0, verified: true });
+    expect(found).toEqual({ id: community.id, name: 'Lagos Tech Hub', slug: community.slug, member_count: 0, verified: true, tagline: null, brand: { accent_color: null, logo_url: null } });
     const page = (await ctx.http().get(`/v1/join/${community.invite_code}`).expect(200)).body;
     expect(page).toMatchObject({ kind: 'community_invite', price: { amount_minor: 1_000_000, currency: 'NGN' }, trial_available: true, approval_required: false });
 
