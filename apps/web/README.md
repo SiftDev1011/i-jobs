@@ -1,7 +1,7 @@
 # i-jobs web app
 
 The i-jobs site: the landing page, job search, joining a community, and (next) the member,
-community spaces, the Owner Studio, employer pages and the Master Workplace. Next.js 15 (App Router), React 19, TypeScript, CSS modules.
+owner, employer and staff pages. Next.js 15 (App Router), React 19, TypeScript, CSS modules.
 
 ## How it talks to the engine
 
@@ -41,13 +41,13 @@ The browser never calls the engine and never sees a token or site key.
 | `/sign-in` | Email or phone, then a 6-digit code. Records agreement to the terms and privacy notice. |
 | `/join/[code]` | The join page for an invite code or link slug, then `POST /join` |
 | `/link/[token]` | A partner site asks to link accounts; the member agrees or says no |
-| `/owners/apply` | What running a community means, then the owner application (signed in). Sends identity, payout bank, group links and price; lands on the new community's Owner Studio. |
+| `/owners/apply` | What running a community means, then the owner application (signed in). Sends identity, payout bank, group links and price; lands on the new community's dashboard. |
 | `/employers` | What hiring on i-jobs means and the three checks; starts at `/app/employer` |
 | `/about`, `/privacy`, `/terms` | Rendered from `content/*.md`. **Replace `privacy.md` and `terms.md` with your own lawyer-reviewed text**; a `> DRAFT:` line shows a yellow notice until you remove it. Keep the `{#owners}` and `{#employers}` anchors. |
 | `/demo/[token]` | An owner's demo tour link: a read-only member view with sample data, for a day |
 | `/payments/[id]` | Where Paga sends the payer back. Waits for the webhook, then says what's next (membership or Selar codes). |
 | `/demo-pay/[id]` | Development and demos only: stands in for Paga's checkout when the engine runs fake payments (`demo_payments` in `/v1/features`). A 404 everywhere else. |
-| `/owner` | Redirects to `/studio` (emails link here) |
+| `/owner` | Redirects to `/app/owner` (emails link here) |
 
 **Members (`/app`, signed in).** A sidebar on desktop; on phones, a top bar and bottom tabs.
 
@@ -66,34 +66,15 @@ The browser never calls the engine and never sees a token or site key.
 | `/app/help`, `/help/tickets/[id]` | Ask (FAQ first, then the assistant, then a person); conversations with the team |
 | `/app/settings` | Name, the member's i-jobs address, each consent as a switch, data requests (copy, correct, review, delete) |
 
-**Community spaces (`/community/[slug]`).** Each community's branded home: its cover picture, logo,
-colour (`lib/brand.ts` keeps text readable whatever colour is chosen), tagline and about. Anyone can
-look; prices never show here. Signed-in people get a switcher between their communities.
-
-| Path | Members and the owner | Everyone else |
-|---|---|---|
-| `/community/[slug]` | The owner's welcome, the pinned update, jobs picked by the owner (with their note), what's new, links to matches, queue, applications and CV | The about, what members get, 6 jobs from the feed, Join (to `/join/[slug]`) and Sign in |
-| `…/jobs` | The whole feed the owner shaped, picks first, with search and more pages | The same 6 jobs and Join |
-| `…/jobs/[id]` | The job with the owner's note, the apply panel, report, similar jobs, all inside the space | Redirects to the public job page |
-| `…/updates` | Every update, pinned first (announcement notifications link here) | Back to the space home |
-
-The member app's sidebar (and the phone "More" sheet) lists the member's communities; each active
-membership on `/app` has "Open space". `/communities` lists communities with their logos and taglines
-and links to their spaces.
-
-**The Owner Studio (`/studio`).** For community owners (the sidebar's "Owner Studio"). One community
-opens straight away; several get a list. Each community's Studio (`/studio/[slug]`) has its own frame
-in the community's colours. Old `/app/owner/<id>/...` links redirect here.
+**Community owners (`/app/owner`).** Shown in the sidebar when `me.is_owner`. One community opens
+straight away; several get a list.
 
 | Path | What it does |
 |---|---|
-| `/studio/[slug]` | Review status notices, join link, invite code and space link to copy, the member funnel (each step links to those members), interviews landed, demo tour links (2 per community), strikes with a one-time appeal |
-| `…/brand` | Look and feel: cover photo (up to 5 MB) and logo (up to 2 MB), uploaded straight to storage and checked by the engine; colour (8 suggestions or any colour, with advice when it's very light); tagline, about, and the welcome message for members; a live preview |
-| `…/feed` | Job feed: the focus (kinds of work, countries, job types, words to include or leave out), the feed members see now with Pin (with a note) and Hide on each job, search every job to pin, pinned (up to 12) and hidden lists |
-| `…/updates` | Post an update (members get a notification; one can be pinned; up to 10 a day), edit, pin or unpin, delete |
-| `…/jobs` | Post a job: paste it from the chat; check and publish what the AI made of it; renew; the page refreshes itself while a post is being read |
+| `/app/owner/[id]` | Review status notices, join link, invite code and job finds link to copy, the member funnel (each step links to those members), interviews landed, demo tour links (2 per community), strikes with a one-time appeal |
 | `…/members` | First names only, membership, progress, dates; let in or decline (if approval is on); remind people who are stuck |
 | `…/invites` | Paste up to 500 emails or numbers (local numbers become +234); what was sent and who joined |
+| `…/jobs` | Paste a job from the chat; check and publish what the AI made of it; renew; the page refreshes itself while a post is being read |
 | `…/earnings` | Balance, on hold, next payout date, payout history |
 | `…/codes` | Buy Selar codes (pays through Paga) and download each paid batch as a CSV (`/app/owner/batches/[id]/csv`) |
 | `…/settings` | Description, price and period, free week (when texts are on), approval |
@@ -107,28 +88,17 @@ in the community's colours. Old `/app/owner/<id>/...` links redirect here.
 | `/app/employer/[id]` | The three checks, posted jobs with applicant counts, Greenhouse/Lever/Ashby connections |
 | `/app/employer/[id]/post` | Post a job: who can apply, pay, skills, apply by email through i-jobs or on your own careers page, closing date, applicant cap |
 
-**The Master Workplace (`/master`).** The i-jobs team's own workspace, with its own design: a dark
-sidebar of the areas each person can open, and an "Open i-jobs" button back to the site. Staff
-only (everyone else gets a 404); signed-out visitors go to sign-in first. The master can open
-everything; staff see the areas their ticked permissions open (`master/(work)/_parts/areas.ts`);
-the engine enforces the same rules. Old `/app/admin/...` links redirect here.
+**Staff (`/app/admin`).** Shown when `me.is_staff`; everyone else gets a 404. Tabs follow the
+role (`app/admin/_parts/roles.ts`); the engine enforces the same rules.
 
-| Path | Permission | What it does |
+| Path | Roles | What it does |
 |---|---|---|
-| `/master` | analytics | Overview: headline figures with the period before (7 days, 30 days, 90 days, 12 months), what's waiting right now, Chart.js charts (money in split into i-jobs' share and owners' share, growth, applications, new jobs, AI use, failed payments, registration codes used), each with a table view, breakdowns and the biggest communities |
-| `/master/review` | moderation, communities | The review queue: jobs (approve, remove, remove as scam with an optional strike, escalate), new communities (approve, ask for more, reject; ban with communities), strike appeals, employers. Also: take down any live job |
-| `/master/communities`, `/[id]` | communities, moderation, payouts (list also codes) | Every community with owner, status, members and money; the detail page has members by status, recent payments, approve and ban |
-| `/master/people` | support, privacy | Find someone by name, email, phone or id: their communities, sites and flags |
-| `/master/support`, `/[id]` | support | Tickets oldest first; reply and resolve |
-| `/master/data-requests` | privacy | Open requests; stop a deletion in its 48 hours; close corrections and reviews |
-| `/master/payments` | payouts | Every Paga checkout with status filters and search |
-| `/master/payouts` | payouts | Release once the hold has passed, then mark paid with the bank reference |
-| `/master/codes`, `/[id]` | codes | Registration codes: the on/off switch (only the master changes it), make one code or a batch (for one community or any, uses, expiry, label), list and filter, switch codes off and on, who used each |
-| `/master/sources`, `/master/ai-budget` | sources | Job sources' health and rules; today's AI tokens |
-| `/master/team` | master | Invite staff by email with ticked permissions, change permissions, remove, cancel invitations |
-| `/master/activity` | master | Everything staff did, newest first |
-| `/master/settings` | master | Platform switches (registration codes) |
-| `/master/invite/[token]` | any signed-in person | Accept an invitation (must be signed in with the invited email) |
+| `/app/admin` | admin, moderator | The review queue, with what each item is about. Jobs: approve, remove, remove as scam (optionally with a strike), escalate. New communities: approve, ask for more, reject (emails the owner); ban (admin). Strike appeals: uphold or keep. Employers: registration checks out or not. Also: take down any live job. |
+| `/app/admin/support`, `/[id]` | all staff | Tickets oldest first; reply (the member is notified and emailed) and resolve |
+| `/app/admin/data-requests` | admin, dpo | Open requests; stop a deletion in its 48 hours; close corrections and reviews |
+| `/app/admin/payouts` | admin, finance | Release once the hold has passed, then mark paid with the bank transfer reference |
+| `/app/admin/sources` | admin (moderators read) | Each job source's health and rules |
+| `/app/admin/ai-budget` | admin | Today's AI tokens per task and what's waiting |
 
 Times are shown in Lagos time. Pages that need an active membership show a short explanation
 instead of an error when the member isn't in yet (`_ui/gate.tsx`).

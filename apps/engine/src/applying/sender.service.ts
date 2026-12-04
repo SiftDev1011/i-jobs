@@ -116,14 +116,12 @@ export class SenderService {
       const ext = a.cv_file_key!.endsWith('.pdf') ? 'pdf' : 'docx';
       const filename = `${applicant.fullName.replace(/[^\p{L}\p{N} ]/gu, '').trim().replace(/\s+/g, '_') || 'CV'}_CV.${ext}`;
       const from = { name: applicant.fullName, address: a.relay_address };
-      const attachments = [{ filename, contentType: ext === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', content: cv }];
-      const headers = { 'X-Ijobs-Application': appId };
-      const raw = buildMime({ from, to: a.apply_email!, replyTo: a.relay_address, subject: letter.subject, text: letter.body, attachments, headers });
-      // SES sends the ready-made MIME; the other email services (MAIL_DRIVERS) send the same parts.
-      const messageId = await this.mail.sendRaw({
-        from: a.relay_address, to: a.apply_email!, raw, configurationSet: this.config.SES_CONFIGURATION_SET_RELAY,
-        parts: { from: `${encodeName(from.name)} <${from.address}>`, replyTo: a.relay_address, subject: letter.subject, text: letter.body, headers, attachments },
+      const raw = buildMime({
+        from, to: a.apply_email!, replyTo: a.relay_address, subject: letter.subject, text: letter.body,
+        attachments: [{ filename, contentType: ext === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', content: cv }],
+        headers: { 'X-Ijobs-Application': appId },
       });
+      const messageId = await this.mail.sendRaw({ from: a.relay_address, to: a.apply_email!, raw, configurationSet: this.config.SES_CONFIGURATION_SET_RELAY });
 
       await this.db.asEngine(async (trx) => {
         await trx
@@ -245,6 +243,3 @@ export function tomorrowMorning(now = new Date()): Date {
 function dayAfter(days: number): string {
   return new Date(Date.now() + days * 86400_000).toISOString().slice(0, 10);
 }
-
-/** A display name safe inside "Name <address>" (quotes and angle brackets removed). */
-const encodeName = (name: string) => name.replace(/["<>\r\n]/g, '').trim() || 'Applicant';

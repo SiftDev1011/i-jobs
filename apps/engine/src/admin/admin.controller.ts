@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { Actor, Auth, CurrentActor, requirePermission, userIdOf } from '../auth/actor';
+import { Actor, Auth, CurrentActor, requireRole, userIdOf } from '../auth/actor';
 import { Uuid, ZodPipe } from '../common/zod';
 import { ModerationService } from './moderation.service';
 
@@ -23,14 +23,14 @@ export class AdminModerationController {
 
   @Get()
   list(@CurrentActor() actor: Actor, @Query(new ZodPipe(ListQuery)) q: z.infer<typeof ListQuery>) {
-    requirePermission(actor, 'moderation', 'communities');
+    requireRole(actor, ['admin', 'moderator']);
     return this.moderation.list(q);
   }
 
   @Post(':itemId/decision')
   @HttpCode(200)
   decide(@CurrentActor() actor: Actor, @Param('itemId', new ZodPipe(Uuid)) id: string, @Body(new ZodPipe(Decision)) body: z.infer<typeof Decision>) {
-    requirePermission(actor, 'moderation', 'communities');
+    requireRole(actor, ['admin', 'moderator']);
     return this.moderation.decide(id, userIdOf(actor), body);
   }
 }

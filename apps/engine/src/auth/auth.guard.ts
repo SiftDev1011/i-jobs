@@ -5,7 +5,7 @@ import { Problem } from '../common/problem';
 import { Db } from '../db/db.service';
 import { RedisService } from '../redis/redis.service';
 import { SitesService } from '../sites/sites.service';
-import { Actor, AUTH_MODE, AuthMode, StaffPermission } from './actor';
+import { Actor, AUTH_MODE, AuthMode } from './actor';
 import { TokensService } from './tokens.service';
 
 export const revokedSessionKey = (sessionId: string) => `revoked-session:${sessionId}`;
@@ -43,12 +43,11 @@ export class AuthGuard implements CanActivate {
         if (actor.kind !== 'user') throw Problem.unauthorized();
         const staff = await this.db.k
           .selectFrom('staff_members')
-          .select(['role', 'is_master', 'permissions'])
+          .select('role')
           .where('user_id', '=', actor.userId)
           .executeTakeFirst();
         if (!staff) throw Problem.forbidden('staff_only', 'Only i-jobs staff can do this');
         actor.staffRole = staff.role;
-        actor.staff = { isMaster: staff.is_master, permissions: staff.permissions as StaffPermission[] };
         return true;
       }
     }

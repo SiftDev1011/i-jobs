@@ -60,7 +60,7 @@ export default async function OwnersApply() {
           </div>
         ) : (
           <>
-            {communities.length > 0 && <p className={p.lead} style={{ fontSize: 15.5 }}>You already run {communities.map((c) => c.name).join(', ')}. <Link href="/studio" style={{ textDecoration: 'underline' }}>Open your Owner Studio</Link>, or apply for another below.</p>}
+            {communities.length > 0 && <p className={p.lead} style={{ fontSize: 15.5 }}>You already run {communities.map((c) => c.name).join(', ')}. <Link href="/app/owner" style={{ textDecoration: 'underline' }}>Go to your dashboard</Link>, or apply for another below.</p>}
             <ApplyForm minNaira={rules.data.minimum_price.amount_minor / 100} share={rules.data.platform_share_percent} appUrl={env.PUBLIC_APP_URL} freeWeeks={f.free_weeks} />
           </>
         )}

@@ -9,7 +9,7 @@ import { ACCESS_COOKIE, REFRESH_COOKIE, REFRESH_DAYS, cookieOptions, secondsLeft
 export async function middleware(req: NextRequest) {
   const access = req.cookies.get(ACCESS_COOKIE)?.value;
   const refresh = req.cookies.get(REFRESH_COOKIE)?.value;
-  // App pages, the Master Workplace and the Owner Studio need a session: send people to sign in, then back to the page they asked for.
+  // App pages need a session: send people to sign in, then back to the page they asked for.
   if (!access && !refresh && isAppPage(req)) return toSignIn(req);
   if (!refresh || secondsLeft(access) > 60) return NextResponse.next();
 
@@ -49,8 +49,7 @@ export async function middleware(req: NextRequest) {
 
 function isAppPage(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  const app = ['/app', '/master', '/studio'].some((p) => pathname === p || pathname.startsWith(`${p}/`));
-  return app && req.method === 'GET' && !req.headers.get('next-action');
+  return (pathname === '/app' || pathname.startsWith('/app/')) && req.method === 'GET' && !req.headers.get('next-action');
 }
 
 function toSignIn(req: NextRequest) {

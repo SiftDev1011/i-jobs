@@ -8,8 +8,7 @@ export type Result<T = undefined> = { ok: true; data?: T; note?: string } | { ok
 export async function act<T>(fn: () => Promise<T>, revalidate?: string | string[]): Promise<Result<T>> {
   try {
     const data = await fn();
-    // "/studio/*" refreshes every page under /studio.
-    for (const p of [revalidate ?? []].flat()) (p.endsWith('/*') ? revalidatePath(p.slice(0, -2), 'layout') : revalidatePath(p));
+    for (const p of [revalidate ?? []].flat()) revalidatePath(p);
     return { ok: true, data };
   } catch (e) {
     if (e instanceof EngineError) {

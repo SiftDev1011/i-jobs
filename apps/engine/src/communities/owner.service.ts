@@ -118,9 +118,7 @@ export class OwnerService {
     return {
       id: c.id, name: c.name, slug: c.slug, description: c.description, status: c.status, invite_code: c.invite_code,
       join_url: `${this.config.PUBLIC_APP_URL}/join/${c.slug}`,
-      space_url: `${this.config.PUBLIC_APP_URL}/community/${c.slug}`,
-      // The community's space is its free-to-view job finds page.
-      job_finds_url: `${this.config.PUBLIC_APP_URL}/community/${c.slug}`,
+      job_finds_url: `${this.config.PUBLIC_APP_URL}/job-finds?ref=${c.invite_code}`,
       price: money(c.price_kobo), billing_period: c.billing_period, platform_share_percent: c.platform_share_bps / 100,
       trial_enabled: c.trial_enabled && this.sms.enabled, approval_required: c.approval_required, demo_tours_left: 2 - c.demo_tours_used,
       strike_count: c.strike_count, verification: v?.decision ?? 'pending',

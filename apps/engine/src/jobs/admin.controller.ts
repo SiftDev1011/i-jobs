@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import { Actor, Auth, CurrentActor, requirePermission, userIdOf } from '../auth/actor';
+import { Actor, Auth, CurrentActor, requireRole, userIdOf } from '../auth/actor';
 import { Problem } from '../common/problem';
 import { Uuid, ZodPipe } from '../common/zod';
 import { Db } from '../db/db.service';
@@ -40,7 +40,7 @@ export class AdminJobsController {
 
   @Get('sources')
   async sources(@CurrentActor() actor: Actor) {
-    requirePermission(actor, 'sources');
+    requireRole(actor, ['admin', 'moderator']);
     const rows = await this.db.asEngine((trx) =>
       trx.selectFrom('sources as s').leftJoin('source_health as h', 'h.key', 's.key').selectAll('s').select(['h.last_run_at', 'h.last_run_ok', 'h.jobs_live', 'h.failures_in_a_row']).orderBy('s.kind').orderBy('s.key').execute(),
     );
@@ -49,7 +49,7 @@ export class AdminJobsController {
 
   @Patch('sources/:sourceKey')
   async updateSource(@CurrentActor() actor: Actor, @Param('sourceKey') key: string, @Body(new ZodPipe(SourceRules)) body: z.infer<typeof SourceRules>) {
-    requirePermission(actor, 'sources');
+    requireRole(actor, ['admin']);
     return this.db.asEngine(async (trx) => {
       const before = await trx.selectFrom('sources').selectAll().where('key', '=', key).executeTakeFirst();
       if (!before) throw Problem.notFound('source_not_found', 'There is no source with this key');
@@ -63,7 +63,7 @@ export class AdminJobsController {
 
   @Get('ai-budget')
   async aiBudget(@CurrentActor() actor: Actor) {
-    requirePermission(actor, 'sources');
+    requireRole(actor, ['admin']);
     const [tasks, waiting] = await Promise.all([
       this.db.k.selectFrom('ai_budget_today').selectAll().orderBy('task').execute(),
       this.db.asEngine((trx) => trx.selectFrom('ai_waiting').selectAll().execute()),
@@ -86,7 +86,7 @@ export class AdminJobsController {
   @Post('jobs/:jobId/takedown')
   @HttpCode(204)
   async takedown(@CurrentActor() actor: Actor, @Param('jobId', new ZodPipe(Uuid)) id: string, @Body(new ZodPipe(Takedown)) body: z.infer<typeof Takedown>) {
-    requirePermission(actor, 'moderation');
+    requireRole(actor, ['admin', 'moderator']);
     await this.jobs.takedown(id, userIdOf(actor), body.reason);
   }
 

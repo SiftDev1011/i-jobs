@@ -67,7 +67,6 @@ export default async function Join({ params }: Params) {
             {c.verified && <span className="badge b-green"><Icon name="shield" />Verified</span>}
           </div>
           {c.description && <p className={s.desc}>{c.description}</p>}
-          {c.slug && <p className={s.desc}><Link href={`/community/${c.slug}`} style={{ textDecoration: 'underline' }}>Visit {c.name}’s space</Link> to see what members get.</p>}
           <dl className={s.facts}>
             <div><dt>Membership</dt><dd>{prepaid ? 'Already paid with your code' : page.price ? `${money(page.price.amount_minor, page.price.currency)} ${PERIOD[page.billing_period ?? 'monthly']}` : 'Set by your community'}</dd></div>
             {!prepaid && f.free_weeks && <div><dt>Free week</dt><dd>{page.trial_available ? 'Available' : 'Not offered'}</dd></div>}
@@ -79,7 +78,7 @@ export default async function Join({ params }: Params) {
             ))}
           </ul>
           {signedIn ? (
-            <JoinButton code={code} via={via} label={prepaid ? 'Activate my access' : `Join ${c.name}`} needsCode={!prepaid && !!page.registration_code_required} />
+            <JoinButton code={code} via={via} label={prepaid ? 'Activate my access' : `Join ${c.name}`} />
           ) : (
             <Link className="btn btn-green btn-block" href={`/sign-in?next=${encodeURIComponent(`/join/${code}`)}`}>Continue</Link>
           )}

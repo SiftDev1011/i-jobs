@@ -10,18 +10,16 @@ export type JoinState = { error?: string } | null;
 export async function joinCommunity(_prev: JoinState, form: FormData): Promise<JoinState> {
   const code = String(form.get('code') ?? '').trim();
   const via = form.get('via') === 'invite_link' ? 'invite_link' : 'invite_code';
-  const registration = String(form.get('registration_code') ?? '').trim().toUpperCase().slice(0, 40);
   let membershipId: string;
   try {
     const api = await engine();
-    const m = must(await api.POST('/join', { body: { code, via, ...(registration ? { registration_code: registration } : {}) } }));
+    const m = must(await api.POST('/join', { body: { code, via } }));
     membershipId = m.id;
   } catch (e) {
     if (e instanceof EngineError) {
       if (e.status === 401) redirect(`/sign-in?next=${encodeURIComponent(`/join/${code}`)}`);
       if (e.code === 'already_member') redirect('/app');
       if (e.code === 'code_used') return { error: 'This code has already been used. Ask your community owner for another.' };
-      if (e.code.startsWith('registration_code')) return { error: e.message };
       if (e.status === 404) return { error: 'This invite is no longer active. Check it with your community owner.' };
       return { error: e.message };
     }

@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { signOut } from '@/app/actions/auth';
-import { brandTokens } from '@/lib/brand';
 import { NavIcon, type NavIconName } from './nav-icons';
 import s from './shell.module.css';
 
@@ -25,35 +24,23 @@ const MORE: { href: string; label: string; icon: NavIconName }[] = [
 const TABS = ['/app', '/app/matches', '/app/applications', '/app/profile'];
 
 export type Roles = { owner: boolean; employer: boolean; staff: boolean };
-export type ShellSpace = { slug: string; name: string; logo: string | null; accent: string | null; role: string };
 
 /** Areas for people who run a community, hire, or work at i-jobs. Each shows only to them. */
 function workLinks(roles: Roles) {
   const out: { href: string; label: string; icon: NavIconName }[] = [];
-  if (roles.owner) out.push({ href: '/studio', label: 'Owner Studio', icon: 'community' });
+  if (roles.owner) out.push({ href: '/app/owner', label: 'My community', icon: 'community' });
   if (roles.employer) out.push({ href: '/app/employer', label: 'Hiring', icon: 'briefcase' });
-  if (roles.staff) out.push({ href: '/master', label: 'Master Workplace', icon: 'shield' });
+  if (roles.staff) out.push({ href: '/app/admin', label: 'Staff tools', icon: 'shield' });
   return out;
 }
 
-const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
-
 /** The signed-in app: sidebar on desktop, top bar and bottom tabs on phones. */
-export function AppShell({ name, unread, roles, spaces = [], children }: { name: string; unread: number; roles: Roles; spaces?: ShellSpace[]; children: React.ReactNode }) {
+export function AppShell({ name, unread, roles, children }: { name: string; unread: number; roles: Roles; children: React.ReactNode }) {
   const WORK = workLinks(roles);
   const path = usePathname();
   const [more, setMore] = useState(false);
   useEffect(() => setMore(false), [path]);
   const active = (href: string) => (href === '/app' ? path === '/app' : path === href || path.startsWith(`${href}/`));
-
-  const spaceLinks = spaces.map((x) => (
-    <Link key={x.slug} href={`/community/${x.slug}`} className={s.item}>
-      <span className={s.spaceMark} style={{ background: brandTokens(x.accent)['--space'], color: brandTokens(x.accent)['--space-on'] }} aria-hidden="true">
-        {x.logo ? <img src={x.logo} alt="" width={22} height={22} /> : initials(x.name)}
-      </span>
-      <span>{x.name}</span>
-    </Link>
-  ));
 
   const item = (l: { href: string; label: string; icon: NavIconName }) => (
     <Link key={l.href} href={l.href} className={`${s.item} ${active(l.href) ? s.on : ''}`} aria-current={active(l.href) ? 'page' : undefined}>
@@ -68,12 +55,6 @@ export function AppShell({ name, unread, roles, spaces = [], children }: { name:
       <aside className={s.side}>
         <Link href="/app" className={s.logo} aria-label="i-jobs home"><img src="/logo-header.png" alt="i-jobs" width={282} height={96} /></Link>
         <nav className={s.nav} aria-label="App">{MAIN.map(item)}</nav>
-        {spaces.length > 0 && (
-          <nav className={`${s.nav} ${s.spaces}`} aria-label="Your communities">
-            <p className={s.navLabel}>Your communities</p>
-            {spaceLinks}
-          </nav>
-        )}
         {WORK.length > 0 && <nav className={`${s.nav} ${s.work}`} aria-label="Work">{WORK.map(item)}</nav>}
         <nav className={`${s.nav} ${s.lower}`} aria-label="More">{MORE.map(item)}</nav>
         <div className={s.me}>
@@ -105,7 +86,6 @@ export function AppShell({ name, unread, roles, spaces = [], children }: { name:
       {more && (
         <div className={s.moreSheet} id="more-sheet" onClick={(e) => e.target === e.currentTarget && setMore(false)}>
           <div className={s.morePanel}>
-            {spaceLinks}
             {[...MAIN.filter((l) => !TABS.includes(l.href)), ...WORK, ...MORE].map(item)}
             <form action={signOut}><button className={s.item}><NavIcon name="logout" /><span>Log out</span></button></form>
           </div>

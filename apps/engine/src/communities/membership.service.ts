@@ -6,7 +6,6 @@ import { Problem } from '../common/problem';
 import { AppConfig, CONFIG } from '../config/config';
 import { Db } from '../db/db.service';
 import { SmsService } from '../messaging/sms.service';
-import { RegistrationCodesService } from '../master/registration-codes.service';
 import { recordCodeBatchPayment, recordMembershipPayment } from '../money/ledger';
 import { PagaCallback, PagaClient } from '../money/paga';
 import { OwnerService } from './owner.service';
@@ -25,7 +24,6 @@ export class MembershipService {
     private readonly auth: AuthService,
     @Inject(CONFIG) private readonly config: AppConfig,
     private readonly sms: SmsService,
-    private readonly registrationCodes: RegistrationCodesService,
   ) {}
 
   /** Where a payment stands, for the page Paga sends the payer back to. Only the payer can see it. */
@@ -51,18 +49,12 @@ export class MembershipService {
     let query = this.db.k
       .selectFrom('communities as c')
       .leftJoin('community_funnel as f', 'f.community_id', 'c.id')
-      .select(['c.id', 'c.name', 'c.slug', 'c.verified_at', 'c.tagline', 'c.accent_color', 'c.logo_media_id', sql<number>`coalesce(f.paid, 0) + coalesce(f.on_trial, 0)`.as('members')])
+      .select(['c.id', 'c.name', 'c.slug', 'c.verified_at', sql<number>`coalesce(f.paid, 0) + coalesce(f.on_trial, 0)`.as('members')])
       .where('c.status', '=', 'active');
     if (q?.trim()) query = query.where((eb) => eb.or([eb('c.name', 'ilike', `%${q.trim()}%`), eb('c.description', 'ilike', `%${q.trim()}%`), sql<boolean>`c.name % ${q.trim()}`]));
     const rows = await query.orderBy('members', 'desc').limit(limit).execute();
     // No prices here; they show on the join page.
-    return {
-      items: rows.map((r) => ({
-        id: r.id, name: r.name, slug: r.slug, member_count: Number(r.members), verified: !!r.verified_at, tagline: r.tagline,
-        brand: { accent_color: r.accent_color, logo_url: r.logo_media_id ? `${this.config.PUBLIC_API_URL}/v1/media/${r.logo_media_id}` : null },
-      })),
-      next_cursor: null,
-    };
+    return { items: rows.map((r) => ({ id: r.id, name: r.name, slug: r.slug, member_count: Number(r.members), verified: !!r.verified_at })), next_cursor: null };
   }
 
   async joinPage(code: string) {
@@ -71,29 +63,22 @@ export class MembershipService {
       return {
         kind: 'community_invite', community: await this.publicCommunity(c),
         price: money(c.price_kobo), billing_period: c.billing_period, trial_available: c.trial_enabled && this.sms.enabled, approval_required: c.approval_required,
-        registration_code_required: await this.registrationCodes.required(),
       };
     }
     const ac = await this.accessCode(code);
     return {
       kind: 'access_code', community: await this.publicCommunity(ac.community),
       price: null, billing_period: ac.community.billing_period, trial_available: false, approval_required: false,
-      registration_code_required: false,
     };
   }
 
-  /**
-   * When the master requires registration codes, joining with a community's invite also needs one
-   * (`registrationCode`). A Selar code is already a single-use code, so it works without.
-   */
-  async join(userId: string, code: string, via: Via | undefined, registrationCode?: string) {
+  async join(userId: string, code: string, via: Via | undefined) {
     await this.assertAdult(userId);
     const c = await this.communityByCode(code);
     if (!c) return this.redeem(userId, code);
 
     const existing = await this.db.k.selectFrom('memberships').select(['id', 'status']).where('user_id', '=', userId).where('community_id', '=', c.id).executeTakeFirst();
     if (existing && !['expired', 'cancelled'].includes(existing.status)) throw Problem.conflict('already_member', 'You are already in this community');
-    const regCode = await this.registrationCodes.check(userId, c.id, registrationCode);
     const status = c.approval_required ? 'pending_approval' : 'pending_payment';
     const invite = await this.matchingInvite(userId, c.id);
     const source = (await this.wasInBannedCommunity(userId)) ? 'switched' : invite ? 'bulk_invite' : (via ?? (code.toLowerCase() === c.slug.toLowerCase() ? 'invite_link' : 'invite_code'));
@@ -102,7 +87,6 @@ export class MembershipService {
         ? await trx.updateTable('memberships').set({ status, source, cancelled_at: null, approved_at: null }).where('id', '=', existing.id).returning('id').executeTakeFirstOrThrow()
         : await trx.insertInto('memberships').values({ user_id: userId, community_id: c.id, status, source, invite_id: invite?.id ?? null }).returning('id').executeTakeFirstOrThrow();
       if (invite) await trx.updateTable('community_invites').set({ status: 'joined', joined_user_id: userId }).where('id', '=', invite.id).execute();
-      if (regCode) await this.registrationCodes.use(trx, regCode, userId, c.id, row.id);
       // Credited to the first community that brought them, for good (a trigger keeps it).
       await trx.updateTable('users').set({ referred_by_community_id: c.id }).where('id', '=', userId).where('referred_by_community_id', 'is', null).execute();
       return row.id;
@@ -110,20 +94,17 @@ export class MembershipService {
     return this.view(userId, id);
   }
 
-  async requestToJoin(userId: string, communityId: string, registrationCode?: string) {
+  async requestToJoin(userId: string, communityId: string) {
     await this.assertAdult(userId);
     const c = await this.db.k.selectFrom('communities').select(['id', 'status']).where('id', '=', communityId).executeTakeFirst();
     if (!c || c.status !== 'active') throw Problem.notFound('community_not_found', 'There is no community here');
     const existing = await this.db.k.selectFrom('memberships').select(['id', 'status']).where('user_id', '=', userId).where('community_id', '=', communityId).executeTakeFirst();
     if (existing && !['expired', 'cancelled'].includes(existing.status)) throw Problem.conflict('already_member', 'You are already in this community');
-    const regCode = await this.registrationCodes.check(userId, communityId, registrationCode);
-    const row = await this.db.asEngine(async (trx) => {
-      const row = existing
-        ? await trx.updateTable('memberships').set({ status: 'pending_approval', source: 'search' as never, cancelled_at: null }).where('id', '=', existing.id).returning('id').executeTakeFirstOrThrow()
-        : await trx.insertInto('memberships').values({ user_id: userId, community_id: communityId, status: 'pending_approval', source: 'search' as never }).returning('id').executeTakeFirstOrThrow();
-      if (regCode) await this.registrationCodes.use(trx, regCode, userId, communityId, row.id);
-      return row;
-    });
+    const row = await this.db.asEngine((trx) =>
+      existing
+        ? trx.updateTable('memberships').set({ status: 'pending_approval', source: 'search' as never, cancelled_at: null }).where('id', '=', existing.id).returning('id').executeTakeFirstOrThrow()
+        : trx.insertInto('memberships').values({ user_id: userId, community_id: communityId, status: 'pending_approval', source: 'search' as never }).returning('id').executeTakeFirstOrThrow(),
+    );
     return this.view(userId, row.id);
   }
 

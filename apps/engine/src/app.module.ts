@@ -12,8 +12,6 @@ import { PrivacyModule } from './privacy/privacy.module';
 import { SupportModule } from './support/support.module';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AccountModule } from './account/account.module';
-import { MasterModule } from './master/master.module';
-import { PlatformModule } from './master/platform.module';
 import { AuthGuard } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
 import { IdempotencyInterceptor } from './common/idempotency';
@@ -24,7 +22,7 @@ import { HealthController } from './health/health.controller';
 
 @Module({
   imports: [
-    CoreModule, PlatformModule, MasterModule, AuthModule, AccountModule, JobsModule, ProfileModule, ApplyingModule, CommunitiesModule,
+    CoreModule, AuthModule, AccountModule, JobsModule, ProfileModule, ApplyingModule, CommunitiesModule,
     NotificationsModule, SupportModule, AdminModule, PartnerModule, EmployersModule, PrivacyModule,
   ],
   controllers: [HealthController, FeaturesController, DevFilesController],

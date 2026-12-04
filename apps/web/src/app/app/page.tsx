@@ -153,7 +153,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ j
               <li key={x.id} className={`${u.card} ${h.membership}`}>
                 <div><b>{x.community.name}</b><p className={u.muted}>{STATUS[x.status] ?? x.status}{x.current_period_end && (x.status === 'active' || x.status === 'trialing') ? ` · until ${new Date(x.current_period_end).toLocaleDateString('en-NG', { timeZone: 'Africa/Lagos',  day: 'numeric', month: 'short' })}` : ''}</p></div>
                 {(x.status === 'pending_payment' || x.status === 'past_due' || x.status === 'expired') && <Link className="btn btn-green btn-sm" href={`/app/membership/${x.id}`}>{x.status === 'pending_payment' ? 'Continue' : 'Renew'}</Link>}
-                {(x.status === 'active' || x.status === 'trialing' || x.status === 'past_due') && x.community.slug && <Link className="btn btn-line btn-sm" href={`/community/${x.community.slug}`}>Open space</Link>}
                 {x.switch_offer && <Link className="btn btn-line btn-sm" href="/communities">Switch community</Link>}
               </li>
             ))}

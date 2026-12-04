@@ -39,8 +39,6 @@ Before production, replace everything marked `REPLACE-ME` (partner key hashes) a
 | Sites and people | `sites`, `users`, `site_accounts`, `consents`, `guardian_consents`, `auth_codes`, `apply_meter`, `staff_members` | One person across every site, consent per purpose, age checks, the free-apply counter |
 | Communities | `owner_profiles`, `communities`, `community_verifications`, `community_strikes`, `community_invites`, `memberships`, `trial_claims` | Owner checks, pricing, invites, trials, member progress |
 | Selar codes | `code_batches`, `access_codes` | Prepaid single-use codes |
-| Community spaces | `community_media`, `community_feeds`, `community_job_picks`, `community_announcements` (with `communities.tagline`, `accent_color`, `welcome_message`, `logo_media_id`, `cover_media_id`) | Each community's brand and pictures, the focus of its job feed, pinned and hidden jobs, updates to members |
-| Master Workplace | `staff_invites`, `platform_settings`, `registration_codes`, `registration_code_uses` | Staff invitations (with `staff_members.is_master` and `permissions`), switches like "codes needed to join", registration codes and who used them |
 | Money | `payments`, `ledger_entries`, `payouts`, `refunds`, `fraud_signals` | Paga payments and our own double-entry ledger |
 | Job sources | `sources`, `source_boards`, `source_runs` | Each source's rules, company boards, health checks |
 | Employers | `employers`, `employer_members`, `employer_integrations` | Verification and ATS keys (encrypted) |

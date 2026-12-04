@@ -4,9 +4,9 @@ import { MailService } from '../src/messaging/mail.service';
 
 /** What happens when SES refuses a message, without calling SES. */
 describe('Email that SES refuses', () => {
-  const mail = new MailService({ MAIL_DRIVER: 'ses', MAIL_DRIVERS: '', AWS_REGION: 'eu-north-1', MAIL_FROM_ACCOUNT: 'i-jobs <no-reply@mail.example.com>', SES_CONFIGURATION_SET_ACCOUNT: 'ijobs-account', NODE_ENV: 'test' } as AppConfig);
+  const mail = new MailService({ MAIL_DRIVER: 'ses', AWS_REGION: 'eu-north-1', MAIL_FROM_ACCOUNT: 'i-jobs <no-reply@mail.example.com>', SES_CONFIGURATION_SET_ACCOUNT: 'ijobs-account', NODE_ENV: 'test' } as AppConfig);
   const sesFails = (name: string, message: string) => {
-    (mail.providers[0] as unknown as { client: { send: () => Promise<never> } }).client = { send: async () => { throw Object.assign(new Error(message), { name }); } };
+    (mail as unknown as { ses: { send: () => Promise<never> } }).ses = { send: async () => { throw Object.assign(new Error(message), { name }); } };
   };
 
   it('a sandbox refusal ("not verified") becomes a clear 503, not a 500', async () => {

@@ -24,17 +24,11 @@ test('jobs: search, filter and open a job', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
 });
 
-test('communities: find one, visit its space, and open its join page with the price', async ({ page }) => {
+test('communities: find one and open its join page with the price', async ({ page }) => {
   await page.goto('/communities');
   await page.getByLabel('Search communities').fill('Lagos');
   await page.getByRole('button', { name: 'Search' }).click();
   await page.getByRole('link', { name: /Lagos Tech Hustlers/ }).first().click();
-  await expect(page).toHaveURL(/\/community\/lagos-tech$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Lagos Tech Hustlers');
-  // The space shows no price.
-  await expect(page.locator('main')).not.toContainText('₦');
-  await page.getByRole('link', { name: 'Join Lagos Tech Hustlers' }).first().click();
-  await expect(page).toHaveURL(/\/join\/lagos-tech$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lagos Tech Hustlers');
   // Prices appear on join pages only.
   await expect(page.getByText(/₦[\d,]+/).first()).toBeVisible();
@@ -92,8 +86,6 @@ test('signed-out visitors are sent to sign in from the app', async ({ page }) =>
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fapp%2Fmatches/);
   await page.goto(`/app/owner/${DEMO.lagos}`);
   await expect(page).toHaveURL(/\/sign-in/);
-  await page.goto('/studio/lagos-tech');
-  await expect(page).toHaveURL(/\/sign-in\?next=%2Fstudio%2Flagos-tech/);
 });
 
 test('unknown pages are a friendly 404', async ({ page }) => {
