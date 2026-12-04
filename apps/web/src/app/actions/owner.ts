@@ -8,7 +8,10 @@ import { engine, must } from '@/lib/engine';
 type Period = 'monthly' | 'quarterly' | 'yearly';
 const PERIODS: Period[] = ['monthly', 'quarterly', 'yearly'];
 const period = (v: string): Period => (PERIODS.includes(v as Period) ? (v as Period) : 'monthly');
+/** Old dashboard links; they forward to the Owner Studio. */
 const base = (id: string) => `/app/owner/${id}`;
+/** Every Owner Studio page. */
+const STUDIO = '/studio/*';
 
 // ---------------------------------------------------------------- applying
 
@@ -52,7 +55,7 @@ export async function applyOwner(_: unknown, f: FormData): Promise<Result> {
     return undefined;
   });
   if (!r.ok) return r;
-  redirect(`${base(id)}?applied=1`);
+  redirect(`/studio/${text(f, 'slug').toLowerCase()}?applied=1`);
 }
 
 // ---------------------------------------------------------------- settings
@@ -72,7 +75,7 @@ export async function updateCommunity(id: string, _: unknown, f: FormData): Prom
       },
     }));
     return undefined;
-  }, [base(id), `${base(id)}/settings`]);
+  }, STUDIO);
 }
 
 // ---------------------------------------------------------------- members
@@ -86,7 +89,7 @@ export async function decideMember(id: string, membershipId: string, what: 'appr
     if (what === 'nudge') must(await api.POST('/owner/communities/{communityId}/members/{membershipId}/nudge', { params }));
     return undefined;
     // A reminder changes nothing on the page but the button, which shows "Reminder sent" itself.
-  }, what === 'nudge' ? [] : [`${base(id)}/members`, base(id)]);
+  }, what === 'nudge' ? [] : STUDIO);
 }
 
 // ---------------------------------------------------------------- invites
@@ -100,14 +103,14 @@ export async function sendInvites(id: string, _: unknown, f: FormData): Promise<
   return act(async () => {
     const r = must(await (await engine()).POST('/owner/communities/{communityId}/invites', { params: { path: { communityId: id } }, body: { targets } }));
     return { queued: r.queued ?? 0, skipped: r.skipped_duplicates ?? 0, invalid: r.invalid ?? [] };
-  }, `${base(id)}/invites`);
+  }, STUDIO);
 }
 
 export async function startDemoTour(id: string): Promise<Result<{ url: string; left: number }>> {
   return act(async () => {
     const r = must(await (await engine()).POST('/owner/communities/{communityId}/demo-tours', { params: { path: { communityId: id } } }));
     return { url: r.demo_url ?? '', left: r.tours_left ?? 0 };
-  }, base(id));
+  }, STUDIO);
 }
 
 // ---------------------------------------------------------------- jobs
@@ -118,7 +121,7 @@ export async function pasteJob(id: string, _: unknown, f: FormData): Promise<Res
   return act(async () => {
     const r = must(await (await engine()).POST('/owner/communities/{communityId}/jobs', { params: { path: { communityId: id } }, body: { text: t } }));
     return { later: r.scheduled_for ?? null };
-  }, `${base(id)}/jobs`);
+  }, STUDIO);
 }
 
 export async function confirmJob(id: string, jobId: string, _: unknown, f: FormData): Promise<Result> {
@@ -132,14 +135,14 @@ export async function confirmJob(id: string, jobId: string, _: unknown, f: FormD
       body: { title: text(f, 'title'), company_name: text(f, 'company_name'), description: text(f, 'description'), ...(email ? { apply_email: email } : { apply_url: url! }) },
     }));
     return undefined;
-  }, `${base(id)}/jobs`);
+  }, STUDIO);
 }
 
 export async function renewJob(id: string, jobId: string): Promise<Result> {
   return act(async () => {
     must(await (await engine()).POST('/owner/communities/{communityId}/jobs/{jobId}/renew', { params: { path: { communityId: id, jobId } } }));
     return undefined;
-  }, `${base(id)}/jobs`);
+  }, STUDIO);
 }
 
 // ---------------------------------------------------------------- strikes
@@ -150,7 +153,7 @@ export async function appealStrike(id: string, strikeId: string, _: unknown, f: 
   return act(async () => {
     must(await (await engine()).POST('/owner/communities/{communityId}/strikes/{strikeId}/appeal', { params: { path: { communityId: id, strikeId } }, body: { reason } }));
     return undefined;
-  }, base(id));
+  }, STUDIO);
 }
 
 // ---------------------------------------------------------------- Selar codes

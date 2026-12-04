@@ -341,15 +341,18 @@ export interface CodeBatches {
 }
 
 export interface Communities {
+  accent_color: string | null;
   approval_required: Generated<boolean>;
   ban_reason: string | null;
   banned_at: Timestamp | null;
   billing_period: Generated<BillingPeriod>;
+  cover_media_id: string | null;
   created_at: Generated<Timestamp>;
   demo_tours_used: Generated<number>;
   description: string | null;
   id: Generated<string>;
   invite_code: string;
+  logo_media_id: string | null;
   name: string;
   owner_user_id: string;
   platform_share_bps: number;
@@ -358,10 +361,35 @@ export interface Communities {
   slug: string;
   status: Generated<CommunityStatus>;
   strike_count: Generated<number>;
+  tagline: string | null;
   trial_enabled: Generated<boolean>;
   updated_at: Generated<Timestamp>;
   verified_at: Timestamp | null;
   verified_by: string | null;
+  welcome_message: string | null;
+}
+
+export interface CommunityAnnouncements {
+  body: string;
+  community_id: string;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  deleted_at: Timestamp | null;
+  id: Generated<string>;
+  pinned: Generated<boolean>;
+  title: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface CommunityFeeds {
+  categories: Generated<string[]>;
+  community_id: string;
+  countries: Generated<string[]>;
+  employment_types: Generated<string[]>;
+  exclude_keywords: Generated<string[]>;
+  keywords: Generated<string[]>;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
 }
 
 export interface CommunityFunnel {
@@ -388,6 +416,26 @@ export interface CommunityInvites {
   sent_at: Timestamp | null;
   status: Generated<InviteStatus>;
   target: string;
+}
+
+export interface CommunityJobPicks {
+  community_id: string;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  job_id: string;
+  kind: string;
+  note: string | null;
+}
+
+export interface CommunityMedia {
+  community_id: string;
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  kind: string;
+  size_bytes: number;
+  storage_key: string;
+  uploaded_by: string | null;
 }
 
 export interface CommunityStrikes {
@@ -855,6 +903,13 @@ export interface Payouts {
   updated_at: Generated<Timestamp>;
 }
 
+export interface PlatformSettings {
+  key: string;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+  value: Json;
+}
+
 export interface Profiles {
   city: string | null;
   confirmed_at: Timestamp | null;
@@ -910,6 +965,28 @@ export interface Refunds {
   reason: string;
   requested_by: string | null;
   status: Generated<PaymentStatus>;
+}
+
+export interface RegistrationCodes {
+  code: string;
+  community_id: string | null;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  disabled_at: Timestamp | null;
+  expires_at: Timestamp | null;
+  id: Generated<string>;
+  label: string | null;
+  max_uses: Generated<number>;
+  used_count: Generated<number>;
+}
+
+export interface RegistrationCodeUses {
+  code_id: string;
+  community_id: string;
+  id: Generated<string>;
+  membership_id: string | null;
+  used_at: Generated<Timestamp>;
+  user_id: string;
 }
 
 export interface RelayAddresses {
@@ -1050,9 +1127,26 @@ export interface Sources {
   updated_at: Generated<Timestamp>;
 }
 
+export interface StaffInvites {
+  accepted_at: Timestamp | null;
+  accepted_by: string | null;
+  created_at: Generated<Timestamp>;
+  email: string;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  invited_by: string | null;
+  permissions: Generated<string[]>;
+  revoked_at: Timestamp | null;
+  token_hash: string;
+}
+
 export interface StaffMembers {
   created_at: Generated<Timestamp>;
-  role: StaffRole;
+  invited_by: string | null;
+  is_master: Generated<boolean>;
+  permissions: Generated<string[]>;
+  role: StaffRole | null;
+  updated_at: Generated<Timestamp>;
   user_id: string;
 }
 
@@ -1192,8 +1286,12 @@ export interface DB {
   autopilot_rules: AutopilotRules;
   code_batches: CodeBatches;
   communities: Communities;
+  community_announcements: CommunityAnnouncements;
+  community_feeds: CommunityFeeds;
   community_funnel: CommunityFunnel;
   community_invites: CommunityInvites;
+  community_job_picks: CommunityJobPicks;
+  community_media: CommunityMedia;
   community_strikes: CommunityStrikes;
   community_verifications: CommunityVerifications;
   consents: Consents;
@@ -1226,9 +1324,12 @@ export interface DB {
   owner_profiles: OwnerProfiles;
   payments: Payments;
   payouts: Payouts;
+  platform_settings: PlatformSettings;
   profiles: Profiles;
   raw_postings: RawPostings;
   refunds: Refunds;
+  registration_code_uses: RegistrationCodeUses;
+  registration_codes: RegistrationCodes;
   relay_addresses: RelayAddresses;
   scam_signatures: ScamSignatures;
   send_counters: SendCounters;
@@ -1240,6 +1341,7 @@ export interface DB {
   source_health: SourceHealth;
   source_runs: SourceRuns;
   sources: Sources;
+  staff_invites: StaffInvites;
   staff_members: StaffMembers;
   support_messages: SupportMessages;
   support_tickets: SupportTickets;

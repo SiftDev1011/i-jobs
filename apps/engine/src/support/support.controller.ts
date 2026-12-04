@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { z } from 'zod';
-import { Actor, Auth, CurrentActor, Public, requireRole, userIdOf } from '../auth/actor';
+import { Actor, Auth, CurrentActor, Public, requirePermission, userIdOf } from '../auth/actor';
 import { Problem } from '../common/problem';
 import { Uuid, ZodPipe } from '../common/zod';
 import { RedisService } from '../redis/redis.service';
@@ -19,7 +19,6 @@ const MessageInput = z.object({ body: z.string().trim().min(1).max(5000) }).stri
 const StaffReply = z.object({ body: z.string().trim().min(1).max(5000), resolve: z.boolean().default(false) }).strict();
 const StaffQuery = z.object({ status: z.enum(['open', 'bot_answered', 'waiting_human', 'resolved']).optional() });
 
-const STAFF = ['admin', 'support', 'moderator', 'finance', 'dpo'];
 
 @Controller()
 export class SupportController {
@@ -74,14 +73,14 @@ export class SupportController {
   @Auth('staff')
   @Get('admin/support/tickets')
   staffList(@CurrentActor() actor: Actor, @Query(new ZodPipe(StaffQuery)) q: z.infer<typeof StaffQuery>) {
-    requireRole(actor, STAFF);
+    requirePermission(actor, 'support');
     return this.support.staffList(q.status);
   }
 
   @Auth('staff')
   @Get('admin/support/tickets/:ticketId')
   staffGet(@CurrentActor() actor: Actor, @Param('ticketId', new ZodPipe(Uuid)) id: string) {
-    requireRole(actor, STAFF);
+    requirePermission(actor, 'support');
     return this.support.ticket(null, id);
   }
 
@@ -89,7 +88,7 @@ export class SupportController {
   @Post('admin/support/tickets/:ticketId/messages')
   @HttpCode(200)
   staffReply(@CurrentActor() actor: Actor, @Param('ticketId', new ZodPipe(Uuid)) id: string, @Body(new ZodPipe(StaffReply)) body: z.infer<typeof StaffReply>) {
-    requireRole(actor, STAFF);
+    requirePermission(actor, 'support');
     return this.support.staffReply(userIdOf(actor), id, body.body, body.resolve);
   }
 }

@@ -39,10 +39,26 @@ checkout link is the web app's `/demo-pay/<payment id>` page. Its button calls
 `POST /v1/dev/demo-payments/{id}/complete`, which sends a correctly signed success callback through the
 same code as a real payment. `GET /v1/features` says `demo_payments: true` so apps know.
 
-**Before going live, in Paga's sandbox (`PAGA_BASE_URL=https://beta-collect.paga.com`):** the docs
-don't say which key is the Basic-auth user (we send `publicKey:secretKey`) or how empty optional
-fields enter the request hash (we use empty strings). Make one test payment end to end; if Paga
-refuses the request, those two lines in `paga.ts` are the place to look.
+**What we send Paga.** Checked against Paga's Collect docs: Basic auth is `publicKey:secretKey`, and the
+`hash` header is SHA-512 of referenceNumber + amount + currency + payer phone + payer email + four empty
+payee fields + hash key. The reference is `IJ` + the first 20 hex digits of the payment id (Paga refused
+the full 36-character id live); it is stored in `payments.provider_ref` and comes back in callbacks as
+`externalReferenceNumber`. Two settings shape the rest: `PAGA_PAYMENT_METHODS` (default
+`REQUEST_MONEY,BANK_TRANSFER,FUNDING_USSD`; keep `REQUEST_MONEY`, it gives the pay page) and
+`PAGA_PAYER_FEE_SHARE` (default 0: i-jobs pays Paga's fee).
+
+**When Paga refuses checkouts.** The log line `Paga payment request … failed` shows Paga's answer and
+what we sent (no keys or contact details). A `401` means the keys don't match the address (sandbox keys
+on `https://beta-collect.paga.com`, live keys on `https://collect.paga.com`). For anything else, try
+request shapes against Paga directly; nobody is charged and nothing is saved:
+
+```bash
+docker compose exec api node dist/scripts/paga-try.js you@example.com
+```
+
+It prints which shapes Paga accepts. Set `PAGA_PAYMENT_METHODS` / `PAGA_PAYER_FEE_SHARE` to match and
+restart. If Paga refuses every shape, the account isn't switched on for Collect payment requests yet:
+ask Paga business support.
 
 ## The ledger
 

@@ -19,6 +19,7 @@ export interface paths {
          *     (development and demos; never in production): checkout is then the web app's `/demo-pay` page.
          *     `payments` is false while payments aren't set up yet (`PAGA_DRIVER=off`): checkouts answer 503
          *     `payments_off`, and apps should say payments open soon instead of showing a pay button.
+         *     `registration_codes` is true when joining a community needs a registration code.
          *     Cached for a minute.
          *
          */
@@ -287,7 +288,7 @@ export interface paths {
         put?: never;
         /**
          * Ask to join a community found in search
-         * @description Creates a membership waiting for the owner's approval.
+         * @description Creates a membership waiting for the owner's approval. A registration code is needed while the master requires them.
          */
         post: operations["requestToJoin"];
         delete?: never;
@@ -1961,6 +1962,609 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/spaces/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A community's space
+         * @description The branded space at /community/{slug}. Anyone can see a live community's brand and about
+         *     (never its price); `viewer` says how the signed-in person relates to it. `welcome_message`
+         *     is for members and the owner only. `member_count` is null under 10 members.
+         *     A community waiting for approval is visible only to its owner.
+         *
+         */
+        get: operations["getSpace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/spaces/{slug}/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The job feed the owner shaped
+         * @description Members and the owner get every page. On the first page without a search, the owner's
+         *     pinned picks come in `pinned` (with the owner's note); `items` are the community's own
+         *     posts and jobs matching its focus, newest first, minus anything pinned or hidden.
+         *     Everyone else gets a preview of 6 jobs (`preview` true, no further pages).
+         *
+         */
+        get: operations["getSpaceFeed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/spaces/{slug}/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The owner's updates, pinned first (members and the owner) */
+        get: operations["getSpaceAnnouncements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/spaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The spaces I'm in or own, for the switcher */
+        get: operations["listMySpaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/media/{mediaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A community picture (logo or cover)
+         * @description Each upload has its own id, so responses are cached for a year.
+         */
+        get: operations["getMedia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/communities/{communityId}/brand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How the space looks */
+        get: operations["getCommunityBrand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change the tagline, colour or welcome, or remove a picture */
+        patch: operations["updateCommunityBrand"];
+        trace?: never;
+    };
+    "/owner/communities/{communityId}/media/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A signed link to upload a logo (2 MB) or cover picture (5 MB)
+         * @description PUT the file to `upload_url` with its Content-Type, then call `POST .../media` with `upload_id`.
+         */
+        post: operations["startCommunityImageUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/communities/{communityId}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use the uploaded picture
+         * @description Checks the file really is a PNG, JPEG or WebP picture, then makes it the logo or cover (the old one is removed).
+         */
+        post: operations["finishCommunityImageUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/communities/{communityId}/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The feed's focus, pins, hidden jobs and a preview */
+        get: operations["getCommunityFeedSettings"];
+        /**
+         * Choose what the feed focuses on
+         * @description Empty lists mean any. The community's own posts always show.
+         */
+        put: operations["setCommunityFeedFocus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/communities/{communityId}/picks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pin a job (up to 12, with a note) or hide it from the feed */
+        post: operations["pickCommunityJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/communities/{communityId}/picks/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unpin or unhide a job */
+        delete: operations["unpickCommunityJob"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/communities/{communityId}/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Updates posted to members */
+        get: operations["listCommunityAnnouncements"];
+        put?: never;
+        /**
+         * Post an update
+         * @description Members (paying, on a free week or in their grace days) get an in-app notice. One update can be pinned; pinning another unpins it. Up to 10 a day.
+         */
+        post: operations["postCommunityAnnouncement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/communities/{communityId}/announcements/{announcementId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an update */
+        delete: operations["deleteCommunityAnnouncement"];
+        options?: never;
+        head?: never;
+        /** Edit, pin or unpin an update */
+        patch: operations["editCommunityAnnouncement"];
+        trace?: never;
+    };
+    "/master/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who is signed in to the Master Workplace
+         * @description The master gets every permission. `all_permissions` names each permission in words.
+         */
+        get: operations["getMasterMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Analytics for the overview (permission `analytics`)
+         * @description Headline figures for the range with the range before it, series per Lagos day (per week for
+         *     365 days, weeks starting Monday), figures right now, and breakdowns. Money is in kobo.
+         *     `platform_revenue_kobo` is i-jobs' share from the ledger.
+         *
+         */
+        get: operations["getMasterOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The team and open invitations (master only) */
+        get: operations["listStaff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/staff/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite someone to the team (master only)
+         * @description Emails a link to `/master/invite/{token}` on the web app, valid for 7 days. The person signs
+         *     in with that email address and accepts. A new invitation to the same address replaces an
+         *     open one.
+         *
+         */
+        post: operations["inviteStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/staff/invites/{inviteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel an invitation (master only) */
+        delete: operations["revokeStaffInvite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/staff/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change what a staff member can do (master only) */
+        put: operations["setStaffPermissions"];
+        post?: never;
+        /**
+         * Take someone off the team (master only)
+         * @description Their staff access ends with their next request. The master can't be removed.
+         */
+        delete: operations["removeStaff"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everything staff did, newest first (master only) */
+        get: operations["listStaffActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/invites/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An invitation, for the page that accepts it
+         * @description Any signed-in user with the link. `email_matches` says whether they signed in with the invited address.
+         */
+        get: operations["getStaffInvite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/invites/{token}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept an invitation and join the team */
+        post: operations["acceptStaffInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Platform switches (any staff member) */
+        get: operations["getPlatformSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/settings/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a switch (master only) */
+        put: operations["setPlatformSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Registration codes (permission `codes`) */
+        get: operations["listRegistrationCodes"];
+        put?: never;
+        /**
+         * Make registration codes (permission `codes`)
+         * @description One code with exact text (`code`), or `count` generated codes like `PREFIX-7K4P9Q`.
+         */
+        post: operations["createRegistrationCodes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/codes/{codeId}/uses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who used a code (first names) and where */
+        get: operations["listRegistrationCodeUses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/codes/{codeId}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switch a code off */
+        post: operations["disableRegistrationCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/codes/{codeId}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Switch a code back on */
+        post: operations["enableRegistrationCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/communities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every community (permission `communities`, `moderation`, `payouts` or `codes`) */
+        get: operations["listAllCommunities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/communities/{communityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One community with its owner, members and money */
+        get: operations["getMasterCommunity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find people by name, email, phone or id (permission `support` or `privacy`) */
+        get: operations["searchPeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every payment (permission `payouts`) */
+        get: operations["listAllPayments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export interface webhooks {
     applicationStatusChanged: {
@@ -2103,11 +2707,407 @@ export interface components {
              * @enum {string|null}
              */
             staff_role?: "admin" | "support" | "moderator" | "finance" | "dpo" | null;
+            /** @description The Master Workplace (/master) for staff. Null for everyone else. */
+            staff?: {
+                is_master: boolean;
+                permissions: components["schemas"]["StaffPermission"][];
+            } | null;
             /** @description Has confirmed a work email at a company. */
             is_employer?: boolean;
             /** @example ada.okafor@apply.ijobs.example */
             relay_address?: string | null;
             active_membership?: components["schemas"]["Membership"] | null;
+        };
+        /** @enum {string} */
+        StaffPermission: "communities" | "moderation" | "payouts" | "support" | "privacy" | "sources" | "codes" | "analytics";
+        StaffMember: {
+            /** Format: uuid */
+            user_id: string;
+            name?: string | null;
+            email?: string | null;
+            is_master: boolean;
+            permissions: components["schemas"]["StaffPermission"][];
+            /** Format: date-time */
+            joined_at?: string;
+            /** @description First name. */
+            invited_by?: string | null;
+            /** Format: date-time */
+            last_active_at?: string | null;
+        };
+        StaffInvite: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            permissions: components["schemas"]["StaffPermission"][];
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            created_at?: string;
+            invited_by?: string | null;
+        };
+        ActivityEntry: {
+            id: string;
+            /** Format: date-time */
+            at: string;
+            /**
+             * @example community.approved
+             * @example staff.invited
+             * @example registration_codes.created
+             */
+            action: string;
+            actor?: {
+                /** Format: uuid */
+                user_id?: string;
+                name?: string | null;
+                email?: string | null;
+            } | null;
+            subject_type?: string | null;
+            subject_id?: string | null;
+            meta?: Record<string, never>;
+        };
+        PlatformSettings: {
+            /** @description Joining a community needs a registration code (Selar codes still work on their own). */
+            registration_codes_required: boolean;
+        };
+        RegistrationCode: {
+            /** Format: uuid */
+            id: string;
+            /** @example LAGOS-7K4P9Q */
+            code: string;
+            label?: string | null;
+            /** @enum {string} */
+            status: "active" | "disabled" | "expired" | "used_up";
+            /** @description Null works for any community. */
+            community?: {
+                /** Format: uuid */
+                id?: string;
+                name?: string;
+            } | null;
+            max_uses: number;
+            used_count: number;
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** Format: date-time */
+            disabled_at?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** @description First name. */
+            created_by?: string | null;
+        };
+        Compared: {
+            value: number;
+            /** @description The same length of time just before. */
+            previous: number;
+        };
+        KeyCount: {
+            key: string;
+            count: number;
+        };
+        MasterOverview: {
+            range: number;
+            /** @enum {string} */
+            unit: "day" | "week";
+            /** Format: date-time */
+            from?: string;
+            /** Format: date-time */
+            to?: string;
+            timezone?: string;
+            kpis: {
+                new_users?: components["schemas"]["Compared"];
+                new_memberships?: components["schemas"]["Compared"];
+                revenue_kobo?: components["schemas"]["Compared"];
+                platform_revenue_kobo?: components["schemas"]["Compared"];
+                applications_sent?: components["schemas"]["Compared"];
+                new_jobs?: components["schemas"]["Compared"];
+                partner_links?: components["schemas"]["Compared"];
+            };
+            /** @description users, paying_members, on_trial, communities, communities_waiting, live_jobs, review_queue, open_tickets, payouts_due_kobo, active_codes. */
+            now: {
+                [key: string]: number;
+            };
+            /** @description One number per label (a Lagos day, or the Monday of a week). */
+            series: {
+                labels?: string[];
+                signups?: number[];
+                memberships?: number[];
+                revenue_kobo?: number[];
+                platform_revenue_kobo?: number[];
+                failed_payments?: number[];
+                applications_sent?: number[];
+                new_jobs?: number[];
+                ai_tokens?: number[];
+                registration_code_uses?: number[];
+            };
+            breakdowns: {
+                top_communities?: {
+                    /** Format: uuid */
+                    id?: string;
+                    name?: string;
+                    slug?: string;
+                    status?: string;
+                    members?: number;
+                    revenue_kobo?: number;
+                }[];
+                membership_status?: components["schemas"]["KeyCount"][];
+                live_jobs_by_source?: components["schemas"]["KeyCount"][];
+                application_outcomes?: components["schemas"]["KeyCount"][];
+                partner_sites?: {
+                    key?: string;
+                    count?: number;
+                    recent?: number;
+                }[];
+                join_sources?: components["schemas"]["KeyCount"][];
+                payments_by_purpose?: {
+                    key?: string;
+                    count?: number;
+                    kobo?: number;
+                }[];
+            };
+        };
+        MasterCommunity: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            /** @enum {string} */
+            status: "active" | "banned" | "pending_review" | "suspended";
+            verified?: boolean;
+            strikes?: number;
+            price?: components["schemas"]["Money"];
+            billing_period?: string;
+            owner?: {
+                name?: string | null;
+                email?: string | null;
+            };
+            /** @description Paying and on trial. */
+            members?: number;
+            revenue_kobo?: number;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        MasterCommunityDetail: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            description?: string | null;
+            status: string;
+            verified?: boolean;
+            /** Format: date-time */
+            verified_at?: string | null;
+            strikes?: number;
+            ban_reason?: string | null;
+            /** Format: date-time */
+            banned_at?: string | null;
+            price?: components["schemas"]["Money"];
+            billing_period?: string;
+            platform_share_bps?: number;
+            trial_enabled?: boolean;
+            approval_required?: boolean;
+            invite_code?: string;
+            proof_links?: string[];
+            /** Format: date-time */
+            created_at?: string;
+            owner: {
+                /** Format: uuid */
+                id?: string;
+                name?: string | null;
+                email?: string | null;
+                phone?: string | null;
+            };
+            /** @description Count per membership status. */
+            members?: {
+                [key: string]: number;
+            };
+            money?: {
+                revenue_kobo?: number;
+                platform_revenue_kobo?: number;
+                owner_earned_kobo?: number;
+            };
+            recent_payments?: components["schemas"]["MasterPayment"][];
+            verification?: Record<string, never> | null;
+            registration_codes?: {
+                count?: number;
+                uses?: number;
+            };
+        };
+        MasterPerson: {
+            /** Format: uuid */
+            id: string;
+            name?: string | null;
+            email?: string | null;
+            phone?: string | null;
+            status?: string;
+            age_band?: string;
+            deleted?: boolean;
+            /** Format: date-time */
+            joined_at?: string;
+            is_staff?: boolean;
+            is_owner?: boolean;
+            memberships?: {
+                community?: {
+                    id?: string;
+                    name?: string;
+                };
+                status?: string;
+            }[];
+            sites?: string[];
+        };
+        MasterPayment: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            purpose: "membership" | "code_batch";
+            status: string;
+            amount_kobo: number;
+            provider?: string;
+            provider_ref?: string | null;
+            failure_reason?: string | null;
+            /** @description First name. */
+            payer?: string | null;
+            community?: {
+                id?: string;
+                name?: string;
+            } | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            paid_at?: string | null;
+        };
+        Space: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            description?: string | null;
+            tagline?: string | null;
+            /** @enum {string} */
+            status: "active" | "pending_review" | "suspended" | "banned";
+            verified?: boolean;
+            brand: components["schemas"]["SpaceBrand"];
+            owner_first_name?: string | null;
+            /** @description Null under 10 members. */
+            member_count?: number | null;
+            /** @example /join/lagos-tech-hustlers */
+            join_path: string;
+            viewer: {
+                /** @enum {string} */
+                role: "owner" | "member" | "pending" | "visitor";
+                membership?: {
+                    /** Format: uuid */
+                    id?: string;
+                    status?: string;
+                } | null;
+            };
+            /** @description Members and the owner only. */
+            welcome_message?: string | null;
+        };
+        SpaceBrand: {
+            /** @example #0e7c66 */
+            accent_color?: string | null;
+            /** Format: uri */
+            logo_url?: string | null;
+            /** Format: uri */
+            cover_url?: string | null;
+        };
+        SpaceJob: components["schemas"]["JobSummary"] & {
+            /** @description Posted by this community. */
+            from_community?: boolean;
+            /** @description The owner's note on a pinned job. */
+            note?: string | null;
+        };
+        SpaceFeed: {
+            pinned: components["schemas"]["SpaceJob"][];
+            items: components["schemas"]["SpaceJob"][];
+            next_cursor?: string | null;
+            /** @description True for people who aren't members: 6 jobs and no more pages. */
+            preview: boolean;
+            focus?: components["schemas"]["FeedFocus"];
+        };
+        FeedFocus: {
+            categories?: ("engineering" | "data" | "design" | "product" | "marketing" | "sales" | "customer-support" | "writing" | "operations" | "finance" | "hr" | "education" | "health" | "legal" | "ngo" | "internships" | "other")[];
+            keywords?: string[];
+            exclude_keywords?: string[];
+            /** @description Jobs open to people in these countries (worldwide jobs always count). */
+            countries?: string[];
+            employment_types?: ("full_time" | "part_time" | "contract" | "freelance" | "internship" | "graduate" | "temporary")[];
+        };
+        StudioFeed: {
+            slug?: string;
+            focus: components["schemas"]["FeedFocus"];
+            pinned: {
+                /** Format: uuid */
+                job_id?: string;
+                title?: string;
+                company_name?: string;
+                note?: string | null;
+                live?: boolean;
+                /** Format: date-time */
+                created_at?: string;
+            }[];
+            hidden: {
+                /** Format: uuid */
+                job_id?: string;
+                title?: string;
+                company_name?: string;
+                live?: boolean;
+                /** Format: date-time */
+                created_at?: string;
+            }[];
+            preview: {
+                pinned?: components["schemas"]["SpaceJob"][];
+                items?: components["schemas"]["SpaceJob"][];
+                next_cursor?: string | null;
+            };
+            max_pinned?: number;
+        };
+        Announcement: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            body: string;
+            pinned: boolean;
+            /** @description First name. */
+            author?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        MySpace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            tagline?: string | null;
+            status?: string;
+            brand: components["schemas"]["SpaceBrand"];
+            /** @enum {string} */
+            role: "owner" | "member" | "pending";
+            membership?: {
+                /** Format: uuid */
+                id?: string;
+                status?: string;
+            } | null;
+        };
+        Brand: {
+            name: string;
+            slug: string;
+            description?: string | null;
+            tagline?: string | null;
+            accent_color?: string | null;
+            welcome_message?: string | null;
+            /** Format: uri */
+            logo_url?: string | null;
+            /** Format: uri */
+            cover_url?: string | null;
+            /** Format: uri */
+            space_url: string;
+            image_limits: {
+                logo_bytes?: number;
+                cover_bytes?: number;
+                types?: string[];
+            };
         };
         /** @enum {string} */
         ConsentPurpose: "terms" | "privacy" | "matching" | "autopilot" | "reply_reading" | "cross_site_linking" | "cross_site_marketing" | "training_data";
@@ -2154,6 +3154,8 @@ export interface components {
             /** @description The owner offers trials. Whether this person can still have one is checked at start. */
             trial_available?: boolean;
             approval_required?: boolean;
+            /** @description Ask for a registration code when joining (see `POST /join`). */
+            registration_code_required?: boolean;
         };
         CommunityListing: {
             /** Format: uuid */
@@ -2162,6 +3164,8 @@ export interface components {
             slug?: string;
             member_count?: number;
             verified?: boolean;
+            tagline?: string | null;
+            brand?: components["schemas"]["SpaceBrand"];
         };
         Membership: {
             /** Format: uuid */
@@ -2522,20 +3526,28 @@ export interface components {
         };
         OwnerCommunity: {
             /** Format: uuid */
-            id?: string;
-            name?: string;
-            slug?: string;
+            id: string;
+            name: string;
+            slug: string;
             description?: string | null;
             /** @enum {string} */
-            status?: "pending_review" | "active" | "suspended" | "banned";
+            status: "pending_review" | "active" | "suspended" | "banned";
             /** @example LTH-2048 */
-            invite_code?: string;
+            invite_code: string;
             /**
              * Format: uri
              * @example https://ijobs.example/join/lagos-tech
              */
             join_url?: string;
-            /** Format: uri */
+            /**
+             * Format: uri
+             * @description The community's space: /community/{slug}.
+             */
+            space_url?: string;
+            /**
+             * Format: uri
+             * @description The same as `space_url` (the space is the free-to-view job finds page).
+             */
             job_finds_url?: string;
             price?: components["schemas"]["Money"];
             /** @enum {string} */
@@ -2897,6 +3909,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Signed in, but not allowed. `code` is `staff_only`, `permission_required` or `master_only`. */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description The request conflicts with the current state. See `code`. */
         Conflict: {
             headers: {
@@ -2918,6 +3939,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description The community's link name, e.g. lagos-tech-hustlers. */
+        SpaceSlug: string;
         LinkToken: string;
         /** @description Partner sites only. Your site's id for the user you're acting for. */
         SiteUser: string;
@@ -2958,6 +3981,8 @@ export interface operations {
                         free_weeks: boolean;
                         demo_payments: boolean;
                         payments: boolean;
+                        /** @description Joining a community needs a registration code (the master's switch). */
+                        registration_codes: boolean;
                     };
                 };
             };
@@ -3366,6 +4391,8 @@ export interface operations {
                      * @enum {string}
                      */
                     via?: "invite_link" | "invite_code" | "bulk_invite" | "job_finds_page";
+                    /** @description Needed while the master requires registration codes (`registration_code_required` on the join page), except with a Selar code or for someone who already joined this community with one. */
+                    registration_code?: string;
                 };
             };
         };
@@ -3382,6 +4409,15 @@ export interface operations {
             404: components["responses"]["NotFound"];
             /** @description Already a member, or the code was already used. `code` is `already_member` or `code_used`. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `registration_code_required`, `registration_code_invalid` or `registration_code_used_up`; `errors` names `registration_code`. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3427,7 +4463,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    registration_code?: string;
+                };
+            };
+        };
         responses: {
             /** @description Requested. */
             201: {
@@ -3805,6 +4847,8 @@ export interface operations {
                 verified_only?: boolean;
                 /** @description customer-support, design, data, writing, engineering, sales, internships */
                 category?: string;
+                /** @description ISO 3166 alpha-2. Only jobs open to people in that country: worldwide or unrestricted remote, or restricted to that country or its region (e.g. Africa, EMEA). */
+                country?: string;
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
             };
@@ -6233,6 +7277,1144 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getSpace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The community's link name, e.g. lagos-tech-hustlers. */
+                slug: components["parameters"]["SpaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Space"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getSpaceFeed: {
+        parameters: {
+            query?: {
+                q?: string;
+                cursor?: components["parameters"]["Cursor"];
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The community's link name, e.g. lagos-tech-hustlers. */
+                slug: components["parameters"]["SpaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpaceFeed"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getSpaceAnnouncements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The community's link name, e.g. lagos-tech-hustlers. */
+                slug: components["parameters"]["SpaceSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Announcement"][];
+                    };
+                };
+            };
+            /** @description `members_only`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listMySpaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["MySpace"][];
+                    };
+                };
+            };
+        };
+    };
+    getMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mediaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/webp": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getCommunityBrand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                communityId: components["parameters"]["CommunityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Brand"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateCommunityBrand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                communityId: components["parameters"]["CommunityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    tagline?: string | null;
+                    accent_color?: string | null;
+                    welcome_message?: string | null;
+                    remove_logo?: boolean;
+                    remove_cover?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Brand"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    startCommunityImageUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                communityId: components["parameters"]["CommunityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "logo" | "cover";
+                    /** @enum {string} */
+                    content_type: "image/png" | "image/jpeg" | "image/webp";
+                    size_bytes: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Upload here. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        upload_id: string;
+                        /** Format: uri */
+                        upload_url: string;
+                        /** Format: date-time */
+                        expires_at?: string;
+                    };
+                };
+            };
+            /** @description `file_too_big`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    finishCommunityImageUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                communityId: components["parameters"]["CommunityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    upload_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description In use. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "logo" | "cover";
+                        /** Format: uri */
+                        url: string;
+                    };
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description `upload_missing`: the file hasn't arrived yet. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `invalid_image`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCommunityFeedSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                communityId: components["parameters"]["CommunityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioFeed"];
+                };
+            };
+        };
+    };
+    setCommunityFeedFocus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                communityId: components["parameters"]["CommunityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedFocus"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudioFeed"];
+                };
+            };
+        };
+    };
+    pickCommunityJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                communityId: components["parameters"]["CommunityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    job_id: string;
+                    /** @enum {string} */
+                    kind: "pinned" | "hidden";
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            /** @description `too_many_pinned`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    unpickCommunityJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                communityId: components["parameters"]["CommunityId"];
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listCommunityAnnouncements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                communityId: components["parameters"]["CommunityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Announcement"][];
+                    };
+                };
+            };
+        };
+    };
+    postCommunityAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                communityId: components["parameters"]["CommunityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    body: string;
+                    /** @default false */
+                    pinned?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Posted. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Announcement"];
+                };
+            };
+            /** @description `community_not_live` or `too_many_updates`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteCommunityAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                communityId: components["parameters"]["CommunityId"];
+                announcementId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    editCommunityAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                communityId: components["parameters"]["CommunityId"];
+                announcementId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title?: string;
+                    body?: string;
+                    pinned?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Announcement"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getMasterMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        user_id: string;
+                        is_master: boolean;
+                        permissions: components["schemas"]["StaffPermission"][];
+                        all_permissions: {
+                            [key: string]: string;
+                        };
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getMasterOverview: {
+        parameters: {
+            query?: {
+                /** @description Days. */
+                range?: "7" | "30" | "90" | "365";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasterOverview"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        members: components["schemas"]["StaffMember"][];
+                        invites: components["schemas"]["StaffInvite"][];
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    inviteStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                    permissions: components["schemas"]["StaffPermission"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Invited. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffInvite"];
+                };
+            };
+            /** @description `already_staff`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revokeStaffInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inviteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setStaffPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    permissions: components["schemas"]["StaffPermission"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    removeStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listStaffActivity: {
+        parameters: {
+            query?: {
+                /** @description One staff member. */
+                actor?: string;
+                /** @description Actions starting with this, e.g. `staff.` or `community.` */
+                action?: string;
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page"] & {
+                        items?: components["schemas"]["ActivityEntry"][];
+                    };
+                };
+            };
+        };
+    };
+    getStaffInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        email: string;
+                        permissions: components["schemas"]["StaffPermission"][];
+                        /** @description First name. */
+                        invited_by?: string | null;
+                        /** Format: date-time */
+                        expires_at?: string;
+                        email_matches: boolean;
+                    };
+                };
+            };
+            /** @description `invite_not_found` or `invite_expired`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: components["responses"]["Conflict"];
+        };
+    };
+    acceptStaffInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Joined. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+            /** @description `invite_email_mismatch`: signed in with a different email address. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getPlatformSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSettings"];
+                };
+            };
+        };
+    };
+    setPlatformSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: "registration_codes_required";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The new value: true or false for `registration_codes_required`. */
+                    value: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description All settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listRegistrationCodes: {
+        parameters: {
+            query?: {
+                /** @description Code, label or community name. */
+                q?: string;
+                status?: "active" | "disabled" | "expired" | "used_up";
+                community_id?: string;
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page"] & {
+                        items?: components["schemas"]["RegistrationCode"][];
+                        summary?: {
+                            total?: number;
+                            active?: number;
+                            uses?: number;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    createRegistrationCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code?: string;
+                    /** @default 1 */
+                    count?: number;
+                    prefix?: string;
+                    label?: string;
+                    /**
+                     * Format: uuid
+                     * @description Leave out for any community.
+                     */
+                    community_id?: string | null;
+                    /** @default 1 */
+                    max_uses?: number;
+                    /** Format: date-time */
+                    expires_at?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Made. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["RegistrationCode"][];
+                    };
+                };
+            };
+            /** @description `code_taken`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listRegistrationCodeUses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                codeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: components["schemas"]["RegistrationCode"];
+                        items: {
+                            /** Format: uuid */
+                            id?: string;
+                            first_name?: string | null;
+                            community?: {
+                                /** Format: uuid */
+                                id?: string;
+                                name?: string;
+                            };
+                            /** Format: date-time */
+                            used_at?: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    disableRegistrationCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                codeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Switched off. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationCode"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    enableRegistrationCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                codeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Switched on. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationCode"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listAllCommunities: {
+        parameters: {
+            query?: {
+                /** @description Name, slug or owner email. */
+                q?: string;
+                status?: "active" | "banned" | "pending_review" | "suspended";
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page"] & {
+                        items?: components["schemas"]["MasterCommunity"][];
+                        counts?: {
+                            [key: string]: number;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getMasterCommunity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                communityId: components["parameters"]["CommunityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasterCommunityDetail"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    searchPeople: {
+        parameters: {
+            query: {
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["MasterPerson"][];
+                    };
+                };
+            };
+        };
+    };
+    listAllPayments: {
+        parameters: {
+            query?: {
+                status?: "failed" | "pending" | "refunded" | "reversed" | "succeeded";
+                purpose?: "membership" | "code_batch";
+                /** @description Community name or Paga reference. */
+                q?: string;
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page"] & {
+                        items?: components["schemas"]["MasterPayment"][];
+                        last_30_days?: {
+                            [key: string]: {
+                                count?: number;
+                                kobo?: number;
+                            };
+                        };
+                    };
                 };
             };
         };

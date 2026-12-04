@@ -30,6 +30,8 @@ export interface MeView {
   is_owner: boolean;
   is_staff: boolean;
   staff_role: string | null;
+  /** Staff only: whether they're the i-jobs master, and what they may do in the Master Workplace. */
+  staff: { is_master: boolean; permissions: string[] } | null;
   is_employer: boolean;
   relay_address: string | null;
   active_membership: MembershipView | null;
@@ -68,7 +70,7 @@ export class AccountService {
 
     const [owner, staff, employer, relay, guardian, site, membership] = await Promise.all([
       this.db.k.selectFrom('owner_profiles').select('user_id').where('user_id', '=', userId).executeTakeFirst(),
-      this.db.k.selectFrom('staff_members').select(['user_id', 'role']).where('user_id', '=', userId).executeTakeFirst(),
+      this.db.k.selectFrom('staff_members').select(['role', 'is_master', 'permissions']).where('user_id', '=', userId).executeTakeFirst(),
       this.db.asEngine((trx) => trx.selectFrom('employer_members').select('employer_id').where('user_id', '=', userId).where('domain_email_verified_at', 'is not', null).executeTakeFirst()),
       this.db.k
         .selectFrom('relay_addresses')
@@ -99,6 +101,7 @@ export class AccountService {
       is_owner: !!owner,
       is_staff: !!staff,
       staff_role: staff?.role ?? null,
+      staff: staff ? { is_master: staff.is_master, permissions: staff.permissions } : null,
       is_employer: !!employer,
       relay_address: relay ? `${relay.local_part}@${relay.domain}` : null,
       active_membership: membership,

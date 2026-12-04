@@ -58,6 +58,13 @@ describe('Paga payment requests (PAGA_DRIVER=paga)', () => {
     expect(body.currency).toBe('NGN');
     expect(body.expiryDateTimeUTC).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/);
     expect(body.callBackUrl).toMatch(/\/v1\/hooks\/paga$/);
+    // A short reference, as in Paga's own examples (a 36-character id with dashes was refused live).
+    expect(body.referenceNumber).toMatch(/^IJ[0-9A-F]{20}$/);
+    expect(body.paymentMethods).toEqual(['REQUEST_MONEY', 'BANK_TRANSFER', 'FUNDING_USSD']);
+    expect([body.payerCollectionFeeShare, body.payeeCollectionFeeShare]).toEqual([0, 1]);
+    // Callbacks name the reference we sent, so that is what is stored, whatever Paga echoes ('x' here).
+    const stored = await q(`SELECT provider_ref FROM payments WHERE id = $1`, [r.body.checkout.payment_id]);
+    expect(stored).toEqual([{ provider_ref: body.referenceNumber }]);
     expect(headers.Authorization).toBe(`Basic ${Buffer.from('pub:sec').toString('base64')}`);
     const expected = createHash('sha512').update(`${body.referenceNumber}9000NGN${body.payer.phoneNumber ?? ''}${body.payer.email ?? ''}${HASH_KEY}`).digest('hex');
     expect(headers.hash).toBe(expected);

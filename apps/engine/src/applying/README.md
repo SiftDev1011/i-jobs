@@ -64,6 +64,5 @@ network a day). `POST /visitor/applies` → the apply link, counting one of the 
 
 - Tailored CV files: the pack links the member's own CV for now.
 - Employer platform posts and ATS hand-offs (`on_platform`, `ats_api`): with employer features.
-- `application.status_changed` webhooks to partner sites: with the partner API in stage 6.
 - Pausing a sending domain automatically on high bounce rates: suppressions are recorded; the rate
   check comes with the admin tools.

@@ -137,10 +137,12 @@ test.describe.serial('a new member', () => {
   });
 
   test('cannot open owner or staff pages', async () => {
-    expect((await page.goto('/app/admin'))?.status()).toBe(404);
+    expect((await page.goto('/master'))?.status()).toBe(404);
+    expect((await page.goto('/master/codes'))?.status()).toBe(404);
     expect((await page.goto(`/app/owner/${DEMO.lagos}`))?.status()).toBe(404);
+    expect((await page.goto('/studio/lagos-tech'))?.status()).toBe(404);
     await page.goto('/app');
-    await expect(page.locator('aside')).not.toContainText(/Staff tools|My community|Hiring/);
+    await expect(page.locator('aside')).not.toContainText(/Master Workplace|Owner Studio|Hiring/);
   });
 
   test('signs out', async () => {

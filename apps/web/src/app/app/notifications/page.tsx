@@ -14,6 +14,7 @@ function hrefFor(data: Record<string, unknown> | undefined): string | null {
   if (typeof data.application_id === 'string') return `/app/applications/${data.application_id}`;
   if (typeof data.job_id === 'string') return `/app/jobs/${data.job_id}`;
   if (typeof data.ticket_id === 'string') return `/app/help/tickets/${data.ticket_id}`;
+  if (typeof data.community_slug === 'string' && typeof data.announcement_id === 'string') return `/community/${data.community_slug}/updates#${data.announcement_id}`;
   return null;
 }
 

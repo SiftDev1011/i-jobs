@@ -5,6 +5,7 @@ import { Icon } from '@/components/icons';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteNav } from '@/components/site-nav';
 import { engine } from '@/lib/engine';
+import { brandTokens } from '@/lib/brand';
 import { companyTile } from '@/lib/format';
 import { ACCESS_COOKIE, REFRESH_COOKIE } from '@/lib/session';
 import s from './communities.module.css';
@@ -31,11 +32,12 @@ export default async function Communities({ searchParams }: { searchParams: Prom
           <ul className={s.grid}>
             {items.map((c) => {
               const t = companyTile(c.name ?? '?');
+              const logo = c.brand?.logo_url;
               return (
                 <li key={c.id}>
-                  <Link className={s.card} href={`/join/${encodeURIComponent(c.slug ?? '')}`}>
-                    <span className={`tile ${t.colour} ${s.tile}`}>{t.initials}</span>
-                    <span className={s.text}><b>{c.name}</b><span>{c.member_count ?? 0} members</span></span>
+                  <Link className={s.card} href={`/community/${encodeURIComponent(c.slug ?? '')}`}>
+                    {logo ? <img className={s.tile} src={logo} alt="" width={44} height={44} style={{ objectFit: 'cover' }} /> : <span className={`tile ${t.colour} ${s.tile}`} style={c.brand?.accent_color ? { background: brandTokens(c.brand.accent_color)['--space'], color: brandTokens(c.brand.accent_color)['--space-on'] } : undefined}>{t.initials}</span>}
+                    <span className={s.text}><b>{c.name}</b><span>{c.tagline ?? `${c.member_count ?? 0} members`}</span></span>
                     {c.verified && <span className="badge b-green"><Icon name="shield" />Verified</span>}
                   </Link>
                 </li>

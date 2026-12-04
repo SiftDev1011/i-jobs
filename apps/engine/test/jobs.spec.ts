@@ -161,7 +161,7 @@ describe('Jobs API', () => {
     it('is for staff only', async () => {
       const member = await signIn(ctx);
       expect((await ctx.http().get('/v1/admin/sources').set(member.auth).expect(403)).body.code).toBe('staff_only');
-      expect((await ctx.http().patch('/v1/admin/sources/remotive').set(moderator.auth).send({ display: 'full' }).expect(403)).body.code).toBe('role_required');
+      expect((await ctx.http().patch('/v1/admin/sources/remotive').set(moderator.auth).send({ display: 'full' }).expect(403)).body.code).toBe('permission_required');
     });
 
     it('lists sources with health and changes their rules, with an audit trail', async () => {
