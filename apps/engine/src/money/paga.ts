@@ -60,6 +60,9 @@ export interface RequestShape {
   payerFeeShare: number;
   sendExpiry: boolean;
   shortReference: boolean;
+  /** How the amount is written: a JSON number (9000) in body and hash, as Paga's samples do; or "9000.00" in
+   * both; or a number in the body but "9000.00" in the hash. Only paga-try uses the last two. */
+  amountFormat?: 'number' | 'decimal-string' | 'hash-2dp';
 }
 
 export interface PagaAnswer {
@@ -91,7 +94,7 @@ export class PagaClient {
 
   /** The shape set in config: what every real checkout sends. */
   get shape(): RequestShape {
-    return { methods: this.config.PAGA_PAYMENT_METHODS, payerFeeShare: this.config.PAGA_PAYER_FEE_SHARE, sendExpiry: true, shortReference: true };
+    return { methods: this.config.PAGA_PAYMENT_METHODS, payerFeeShare: this.config.PAGA_PAYER_FEE_SHARE, sendExpiry: true, shortReference: true, amountFormat: 'number' };
   }
 
   async requestPayment(r: PaymentRequest): Promise<PaymentLink> {
@@ -121,9 +124,11 @@ export class PagaClient {
 
   /** The request body and its hash header for one payment, in a given shape. */
   build(r: PaymentRequest, shape: RequestShape) {
-    const body: Record<string, unknown> & { referenceNumber: string; amount: number; currency: string } = {
+    const amount = naira(r.amountKobo);
+    const fmt = shape.amountFormat ?? 'number';
+    const body: Record<string, unknown> & { referenceNumber: string; amount: number | string; currency: string } = {
       referenceNumber: shape.shortReference ? pagaReference(r.reference) : r.reference,
-      amount: naira(r.amountKobo),
+      amount: fmt === 'decimal-string' ? amount.toFixed(2) : amount,
       currency: 'NGN',
       payer: { name: r.payer.name, ...(r.payer.email ? { email: r.payer.email } : {}), ...(r.payer.phone ? { phoneNumber: r.payer.phone } : {}) },
       payee: { name: this.config.PAGA_PAYEE_NAME },
@@ -138,7 +143,7 @@ export class PagaClient {
       paymentMethods: shape.methods,
     };
     const hash = sha512(
-      [body.referenceNumber, String(body.amount), body.currency, r.payer.phone ?? '', r.payer.email ?? '', '', '', '', '', this.config.PAGA_HASH_KEY].join(''),
+      [body.referenceNumber, fmt === 'number' ? String(amount) : amount.toFixed(2), body.currency, r.payer.phone ?? '', r.payer.email ?? '', '', '', '', '', this.config.PAGA_HASH_KEY].join(''),
     );
     return { body, hash };
   }

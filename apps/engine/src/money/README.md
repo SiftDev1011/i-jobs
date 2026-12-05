@@ -53,10 +53,11 @@ on `https://beta-collect.paga.com`, live keys on `https://collect.paga.com`). Fo
 request shapes against Paga directly; nobody is charged and nothing is saved:
 
 ```bash
-docker compose exec api node dist/scripts/paga-try.js you@example.com
+docker compose exec api node dist/scripts/paga-try.js you@yourdomain.com --phone 08031234567
 ```
 
-It prints which shapes Paga accepts. Set `PAGA_PAYMENT_METHODS` / `PAGA_PAYER_FEE_SHARE` to match and
+Use a real email (placeholder addresses are refused). It prints each key's length (never the key), then
+which shapes Paga accepts, with the reference and time of each request so Paga support can look them up. Set `PAGA_PAYMENT_METHODS` / `PAGA_PAYER_FEE_SHARE` to match and
 restart. If Paga refuses every shape, the account isn't switched on for Collect payment requests yet:
 ask Paga business support.
 
