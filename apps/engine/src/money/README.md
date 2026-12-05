@@ -88,7 +88,7 @@ they paid for, then see a switch offer.
 ## Fraud checks (daily, a person decides)
 
 One card paying for four or more accounts; communities where 70%+ of 10+ paid members never set
-anything up after two weeks (possibly memberships bought by the owner); three or more refunds or
+anything up after two weeks (possibly memberships bought by the owner; people on free days staff approved don't count); three or more refunds or
 reversals in 30 days. Trial reuse is caught when it happens. Underpayments are flagged. An open
 signal blocks that community's payouts.
 

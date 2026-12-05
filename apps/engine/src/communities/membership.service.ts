@@ -7,6 +7,7 @@ import { AppConfig, CONFIG } from '../config/config';
 import { Db } from '../db/db.service';
 import { SmsService } from '../messaging/sms.service';
 import { RegistrationCodesService } from '../master/registration-codes.service';
+import { FreeAccessService } from './free-access.service';
 import { recordCodeBatchPayment, recordMembershipPayment } from '../money/ledger';
 import { PagaCallback, PagaClient } from '../money/paga';
 import { OwnerService } from './owner.service';
@@ -26,6 +27,7 @@ export class MembershipService {
     @Inject(CONFIG) private readonly config: AppConfig,
     private readonly sms: SmsService,
     private readonly registrationCodes: RegistrationCodesService,
+    private readonly freeAccess: FreeAccessService,
   ) {}
 
   /** Where a payment stands, for the page Paga sends the payer back to. Only the payer can see it. */
@@ -107,6 +109,8 @@ export class MembershipService {
       await trx.updateTable('users').set({ referred_by_community_id: c.id }).where('id', '=', userId).where('referred_by_community_id', 'is', null).execute();
       return row.id;
     });
+    // An approved free-access request that is still taking new joiners covers them straight away.
+    if (status === 'pending_payment') await this.freeAccess.onReadyToPay(id);
     return this.view(userId, id);
   }
 
@@ -229,12 +233,15 @@ export class MembershipService {
   async lifecycle(): Promise<Record<string, number>> {
     const out = await this.db.asEngine(async (trx) => {
       const trialsOver = await trx.updateTable('memberships').set({ status: 'expired' }).where('status', '=', 'trialing').where('trial_ends_at', '<', sql<Date>`now()`).executeTakeFirst();
+      // Free days that ran out end at once (no grace days: there was no payment to renew).
+      const freeOver = await trx.updateTable('memberships').set({ status: 'expired' }).where('status', '=', 'active')
+        .where('free_access_until', 'is not', null).where(sql<boolean>`current_period_end <= free_access_until`).where('current_period_end', '<', sql<Date>`now()`).executeTakeFirst();
       const lapsed = await trx.updateTable('memberships').set({ status: 'past_due' }).where('status', '=', 'active').where('current_period_end', '<', sql<Date>`now()`).executeTakeFirst();
       // Grace days, then access ends. Members of banned communities just run to the end of what they paid.
       const ended = await trx.updateTable('memberships').set({ status: 'expired' }).where('status', '=', 'past_due')
         .where(sql<boolean>`current_period_end < now() - make_interval(days => ${this.config.GRACE_DAYS}) OR community_id IN (SELECT id FROM communities WHERE status = 'banned')`).executeTakeFirst();
       const ending = await trx.selectFrom('memberships as m').innerJoin('communities as c', 'c.id', 'm.community_id')
-        .select(['m.id', 'm.user_id', 'm.status', 'm.trial_ends_at', 'm.current_period_end', 'c.name', 'c.status as community_status'])
+        .select(['m.id', 'm.user_id', 'm.status', 'm.trial_ends_at', 'm.current_period_end', 'm.free_access_until', 'c.name', 'c.status as community_status'])
         .where((eb) => eb.or([
           eb.and([eb('m.status', '=', 'trialing'), eb('m.trial_ends_at', '<', sql<Date>`now() + interval '1 day'`)]),
           eb.and([eb('m.status', '=', 'active'), eb('m.current_period_end', '<', sql<Date>`now() + interval '3 days'`)]),
@@ -244,15 +251,16 @@ export class MembershipService {
       const site = await trx.selectFrom('sites').select('id').where('slug', '=', this.config.IJOBS_SITE_SLUG).executeTakeFirstOrThrow();
       for (const m of ending) {
         const banned = m.community_status === 'banned';
+        const free = m.status === 'active' && !!m.free_access_until && new Date(m.current_period_end as unknown as string) <= new Date(m.free_access_until as unknown as string);
         await trx.insertInto('notifications').values({
           user_id: m.user_id, site_id: site.id, type: banned ? 'membership.switch_offer' : 'membership.ending',
-          title: banned ? `${m.name} is no longer on i-jobs` : m.status === 'trialing' ? 'Your free trial ends tomorrow' : 'Your membership renews soon',
+          title: banned ? `${m.name} is no longer on i-jobs` : m.status === 'trialing' ? 'Your free trial ends tomorrow' : free ? 'Your free access ends soon' : 'Your membership renews soon',
           body: banned ? 'Your access lasts until the end of what you paid for. Pick another community to keep your matches and autopilot.' : `Pay to keep your matches and autopilot running with ${m.name}.`,
           data: JSON.stringify({ membership_id: m.id }),
         }).execute();
         await trx.updateTable('memberships').set({ reminded_for: sql`coalesce(trial_ends_at, current_period_end)` }).where('id', '=', m.id).execute();
       }
-      return { trials_ended: Number(trialsOver.numUpdatedRows), lapsed: Number(lapsed.numUpdatedRows), ended: Number(ended.numUpdatedRows), reminded: ending.length };
+      return { trials_ended: Number(trialsOver.numUpdatedRows), free_access_ended: Number(freeOver.numUpdatedRows), lapsed: Number(lapsed.numUpdatedRows), ended: Number(ended.numUpdatedRows), reminded: ending.length };
     });
     // Payment links nobody used.
     await this.db.asEngine((trx) => trx.updateTable('payments').set({ status: 'failed', failure_reason: 'expired' }).where('status', '=', 'pending').where('created_at', '<', sql<Date>`now() - interval '7 days'`).execute());
@@ -263,13 +271,15 @@ export class MembershipService {
 
   async view(userId: string, membershipId: string) {
     const m = await this.db.k.selectFrom('memberships as m').innerJoin('communities as c', 'c.id', 'm.community_id')
-      .select(['m.id', 'm.status', 'm.source', 'm.onboarding_step', 'm.trial_ends_at', 'm.current_period_end', 'c.id as community_id', 'c.name', 'c.slug', 'c.status as community_status'])
+      .select(['m.id', 'm.status', 'm.source', 'm.onboarding_step', 'm.trial_ends_at', 'm.current_period_end', 'm.free_access_until', 'c.id as community_id', 'c.name', 'c.slug', 'c.status as community_status'])
       .where('m.id', '=', membershipId).where('m.user_id', '=', userId).executeTakeFirst();
     if (!m) throw Problem.notFound('membership_not_found', 'There is no membership here');
     const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
     return {
       id: m.id, community: { id: m.community_id, name: m.name, slug: m.slug }, status: m.status, source: m.source, onboarding_step: m.onboarding_step,
       trial_ends_at: iso(m.trial_ends_at), current_period_end: iso(m.current_period_end),
+      // Free days staff approved, while they last (paying now adds a paid period after them).
+      free_until: m.free_access_until && new Date(m.free_access_until as unknown as string).getTime() > Date.now() ? iso(m.free_access_until) : null,
       switch_offer: m.community_status === 'banned',
     };
   }

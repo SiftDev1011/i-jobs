@@ -45,6 +45,10 @@ export async function migrate(opts: { url: string; migrationsDir: string; seedsD
     log(applied ? `Applied ${applied} migration(s).` : 'Database is up to date.');
 
     if (opts.seed && opts.seedsDir) {
+      // Seeds pick the Groq limits for the plan in use (db/seeds/0001_reference_data.sql).
+      const plan = (process.env.GROQ_PLAN ?? 'free').trim().toLowerCase();
+      if (!['free', 'developer'].includes(plan)) throw new Error(`GROQ_PLAN must be "free" or "developer", not "${plan}"`);
+      await client.query(`SELECT set_config('ijobs.groq_plan', $1, false)`, [plan]);
       for (const file of readdirSync(opts.seedsDir).filter((f) => f.endsWith('.sql')).sort()) {
         log(`Seeding ${file}`);
         await client.query(readFileSync(join(opts.seedsDir, file), 'utf8'));

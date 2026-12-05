@@ -7,7 +7,7 @@ import { DB } from '../db/schema';
 import { MailService } from '../messaging/mail.service';
 
 /** Types worth an email as well as the in-app notice. Replies are emailed by the reply sorter itself. */
-const EMAIL_TYPES = new Set(['profile.ready', 'cv.unreadable', 'membership.approved', 'membership.ending', 'membership.switch_offer', 'checkin', 'pack.ready', 'job.scam_alert', 'support.reply']);
+const EMAIL_TYPES = new Set(['profile.ready', 'cv.unreadable', 'membership.approved', 'membership.ending', 'membership.switch_offer', 'checkin', 'pack.ready', 'job.scam_alert', 'support.reply', 'membership.free_access', 'membership.free_access_ended', 'community.free_access']);
 
 export interface Viewer {
   userId: string;

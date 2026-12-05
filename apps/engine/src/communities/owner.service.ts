@@ -11,6 +11,7 @@ import { SmsService } from '../messaging/sms.service';
 import { QUEUES, QueueService } from '../queues/queue.service';
 import { RedisService } from '../redis/redis.service';
 import { PagaClient } from '../money/paga';
+import { FreeAccessService } from './free-access.service';
 import { inviteCode, maskTarget, money, PERIOD_DAYS } from './shared';
 
 const NUDGE_EVERY_DAYS = 3;
@@ -48,6 +49,7 @@ export class OwnerService {
     private readonly paga: PagaClient,
     private readonly ai: AiService,
     @Inject(CONFIG) private readonly config: AppConfig,
+    private readonly freeAccess: FreeAccessService,
   ) {}
 
   pricingRules() {
@@ -190,6 +192,8 @@ export class OwnerService {
       trx.updateTable('memberships').set({ status: 'pending_payment', approved_at: sql`now()`, approved_by: userId }).where('id', '=', membershipId).where('community_id', '=', communityId).where('status', '=', 'pending_approval').returning('user_id').executeTakeFirst(),
     );
     if (!r) throw Problem.notFound('membership_not_found', 'No join request here');
+    // Free access still taking new joiners covers them now; otherwise they pay or start a trial.
+    if (await this.freeAccess.onReadyToPay(membershipId)) return { membership_id: membershipId, status: 'active' };
     await this.notify(r.user_id, 'membership.approved', 'You were let in', 'Your community approved you. Pay or start your trial to begin.');
     return { membership_id: membershipId, status: 'pending_payment' };
   }

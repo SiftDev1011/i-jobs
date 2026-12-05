@@ -26,7 +26,7 @@ ON CONFLICT (domain) DO UPDATE SET purpose = EXCLUDED.purpose;
 
 -- -----------------------------------------------------------------------------
 -- Job sources and their rules
--- 24 outside sources at launch plus 3 of our own.
+-- 24 outside sources at launch plus 4 of our own.
 -- -----------------------------------------------------------------------------
 INSERT INTO sources (
   key, name, kind, homepage_url, terms_url, terms_status, display, enabled,
@@ -122,7 +122,10 @@ INSERT INTO sources (
    'ok', 'full', true, false, NULL, false, false, true, true, true, true, false, 5, NULL, 0, '{}', 30, NULL),
   ('remote_hustle', 'Remote Hustle', 'platform_post', NULL, NULL,
    'ok', 'full', true, false, NULL, false, false, true, true, true, true, false, 5, NULL, 0, '{}', 30,
-   'Remote Hustle''s own jobs, internships and trainings.')
+   'Remote Hustle''s own jobs, internships and trainings.'),
+  ('ijobs_post', 'i-jobs', 'platform_post', NULL, NULL,
+   'ok', 'full', true, false, NULL, false, false, true, true, true, true, false, 5, NULL, 0, '{}', 30,
+   'Posted by i-jobs staff in the Master Workplace (moderation permission). Live at once.')
 -- Rules (display, enabled, terms, permissions, intervals, notes) are only set the first time:
 -- after that they belong to admins (PATCH /admin/sources/{key}) and deploys never reset them.
 ON CONFLICT (key) DO UPDATE SET
@@ -130,22 +133,39 @@ ON CONFLICT (key) DO UPDATE SET
   terms_url = EXCLUDED.terms_url, needs_ai_extraction = EXCLUDED.needs_ai_extraction;
 
 -- -----------------------------------------------------------------------------
--- AI: Groq free tier only
--- Limits as listed on console.groq.com/docs/rate-limits. Check your own limits
--- page after setup and update these numbers if they differ.
+-- AI: Groq. GROQ_PLAN in .env picks the numbers below on every deploy (migrate
+-- passes it in as ijobs.groq_plan): "free" (default) or "developer" (paid).
+--
+-- free: the limits on console.groq.com/docs/rate-limits.
+-- developer: kept well under Groq's Developer limits (about 1K requests and 250K
+--   tokens a minute), with a daily token cap of our own so the bill stays small:
+--   at Groq's published prices a full day on every model costs a few dollars.
+--   Also set a spend limit in the Groq console (Settings, Billing).
+-- Never edit these rows in the database: the next deploy puts these values back.
 -- -----------------------------------------------------------------------------
-INSERT INTO ai_models (key, provider, model_name, plan, rpm, rpd, tpm, tpd, safety_margin_pct, is_preview, enabled, fallback_key) VALUES
+INSERT INTO ai_models (key, provider, model_name, plan, rpm, rpd, tpm, tpd, safety_margin_pct, is_preview, enabled, fallback_key)
+SELECT * FROM (VALUES
   ('groq:openai/gpt-oss-20b',  'groq', 'openai/gpt-oss-20b',  'free', 30, 1000, 8000, 200000, 10, false, true, NULL),
   ('groq:openai/gpt-oss-120b', 'groq', 'openai/gpt-oss-120b', 'free', 30, 1000, 8000, 200000, 10, false, true, NULL),
   ('groq:qwen/qwen3.8-27b',    'groq', 'qwen/qwen3.8-27b',    'free', 30, 1000, 8000, 200000, 10, true,  true, 'groq:openai/gpt-oss-20b')
+) AS v(key, provider, model_name, plan, rpm, rpd, tpm, tpd, safety_margin_pct, is_preview, enabled, fallback_key)
+WHERE coalesce(nullif(current_setting('ijobs.groq_plan', true), ''), 'free') <> 'developer'
+UNION ALL
+SELECT * FROM (VALUES
+  ('groq:openai/gpt-oss-20b',  'groq', 'openai/gpt-oss-20b',  'developer', 300, 100000, 100000, 3000000, 10, false, true, NULL),
+  ('groq:openai/gpt-oss-120b', 'groq', 'openai/gpt-oss-120b', 'developer', 300, 100000, 100000, 3000000, 10, false, true, NULL),
+  ('groq:qwen/qwen3.8-27b',    'groq', 'qwen/qwen3.8-27b',    'developer', 300, 100000, 100000, 1500000, 10, true,  true, 'groq:openai/gpt-oss-20b')
+) AS v(key, provider, model_name, plan, rpm, rpd, tpm, tpd, safety_margin_pct, is_preview, enabled, fallback_key)
+WHERE coalesce(nullif(current_setting('ijobs.groq_plan', true), ''), 'free') = 'developer'
 ON CONFLICT (key) DO UPDATE SET
-  rpm = EXCLUDED.rpm, rpd = EXCLUDED.rpd, tpm = EXCLUDED.tpm, tpd = EXCLUDED.tpd,
+  plan = EXCLUDED.plan, rpm = EXCLUDED.rpm, rpd = EXCLUDED.rpd, tpm = EXCLUDED.tpm, tpd = EXCLUDED.tpd,
   safety_margin_pct = EXCLUDED.safety_margin_pct, is_preview = EXCLUDED.is_preview,
   enabled = EXCLUDED.enabled, fallback_key = EXCLUDED.fallback_key;
 
--- Each model keeps 10% spare: 180,000 usable tokens a day.
-INSERT INTO ai_task_budgets (task, model_key, daily_tokens, est_tokens_per_call, priority, user_waiting, notes) VALUES
-  -- gpt-oss-20b: 180,000
+-- Daily budget per task. Each model keeps 10% of its daily tokens spare.
+INSERT INTO ai_task_budgets (task, model_key, daily_tokens, est_tokens_per_call, priority, user_waiting, notes)
+SELECT task::ai_task, model_key, daily_tokens, est_tokens_per_call, priority, user_waiting, notes FROM (VALUES
+  -- free. gpt-oss-20b: 180,000
   ('cv_parse',       'groq:openai/gpt-oss-20b',  50000, 3000, 1, true,  '~16 new profiles a day'),
   ('scam_check',     'groq:openai/gpt-oss-20b',  30000,  800, 2, false, 'Messy-text jobs only; ~37 a day'),
   ('job_extract',    'groq:openai/gpt-oss-20b', 100000, 1500, 4, false, 'Messy-text jobs only; structured feeds use code. ~66 a day'),
@@ -155,6 +175,22 @@ INSERT INTO ai_task_budgets (task, model_key, daily_tokens, est_tokens_per_call,
   ('reply_sort',     'groq:qwen/qwen3.8-27b',     60000,  600, 1, false, '~100 replies a day'),
   ('apply_pack',     'groq:qwen/qwen3.8-27b',    100000, 2000, 1, true,  'Made only when someone opens a job; ~50 a day'),
   ('support_answer', 'groq:qwen/qwen3.8-27b',     20000, 1500, 3, true,  'Only when the FAQ has no answer; ~13 a day')
+) AS v(task, model_key, daily_tokens, est_tokens_per_call, priority, user_waiting, notes)
+WHERE coalesce(nullif(current_setting('ijobs.groq_plan', true), ''), 'free') <> 'developer'
+UNION ALL
+SELECT task::ai_task, model_key, daily_tokens, est_tokens_per_call, priority, user_waiting, notes FROM (VALUES
+  -- developer. gpt-oss-20b: 2,700,000 usable
+  ('cv_parse',       'groq:openai/gpt-oss-20b',   900000, 3000, 1, true,  '~300 new profiles a day'),
+  ('scam_check',     'groq:openai/gpt-oss-20b',   300000,  800, 2, false, 'Messy-text jobs only; ~375 a day'),
+  ('job_extract',    'groq:openai/gpt-oss-20b',   900000, 1500, 4, false, 'Messy-text jobs only; ~600 a day'),
+  -- gpt-oss-120b: 2,700,000 usable (sending limits stop far sooner)
+  ('app_paragraph',  'groq:openai/gpt-oss-120b',  700000, 1400, 2, false, 'One tailored paragraph per application; ~500 a day'),
+  -- qwen3.8-27b: 1,350,000 usable (the dearest model, so the smallest cap)
+  ('reply_sort',     'groq:qwen/qwen3.8-27b',     300000,  600, 1, false, '~500 replies a day'),
+  ('apply_pack',     'groq:qwen/qwen3.8-27b',     800000, 2000, 1, true,  '~400 packs a day'),
+  ('support_answer', 'groq:qwen/qwen3.8-27b',     200000, 1500, 3, true,  '~130 answers a day')
+) AS v(task, model_key, daily_tokens, est_tokens_per_call, priority, user_waiting, notes)
+WHERE coalesce(nullif(current_setting('ijobs.groq_plan', true), ''), 'free') = 'developer'
 ON CONFLICT (task) DO UPDATE SET
   model_key = EXCLUDED.model_key, daily_tokens = EXCLUDED.daily_tokens,
   est_tokens_per_call = EXCLUDED.est_tokens_per_call, priority = EXCLUDED.priority,

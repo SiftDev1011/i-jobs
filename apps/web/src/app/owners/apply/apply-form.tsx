@@ -5,6 +5,7 @@ import { applyOwner } from '@/app/actions/owner';
 import type { Result } from '@/lib/act';
 import u from '@/app/app/_ui/ui.module.css';
 import p from '../../_public/public.module.css';
+import { keepTyped } from '@/lib/keep-typed';
 
 /** Nigerian banks by CBN/NIP code. Check these against Paga's bank list before payouts go live. */
 const BANKS: [string, string][] = [
@@ -26,7 +27,7 @@ export function ApplyForm({ minNaira, share, appUrl, freeWeeks }: { minNaira: nu
   const host = appUrl.replace(/^https?:\/\//, '');
 
   return (
-    <form action={act} className={p.panel} noValidate={false}>
+    <form onSubmit={keepTyped(act)} className={p.panel} noValidate={false}>
       <fieldset className={p.fieldset}>
         <legend>About you</legend>
         <p className={u.help}>We check every owner once. We keep a fingerprint of your ID number to stop repeat accounts, not the number itself, and never show it to anyone.</p>

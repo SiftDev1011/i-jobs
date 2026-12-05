@@ -24,6 +24,9 @@ The browser never calls the engine and never sees a token or site key.
   production). Redirects are relative, so they work whatever address the browser uses.
 - **Lost sessions:** if the engine says a session ended (`must()` sees `session_ended`,
   `token_invalid` and similar), the person is sent to `/sign-in`.
+- **Long forms keep what was typed** when the engine refuses them: React clears a form given
+  `action={…}` after every submit, so long forms use `onSubmit={keepTyped(act)}` from
+  `src/lib/keep-typed.ts` instead (Master job posts, owner applications, employer job posts, free access).
 - **Rate limits:** the person's IP is passed on as `X-Forwarded-For`, so the engine's rate limits
   count per person, not per server. The engine must run with `TRUST_PROXY=true`, which is the
   default.
@@ -94,6 +97,7 @@ in the community's colours. Old `/app/owner/<id>/...` links redirect here.
 | `…/jobs` | Post a job: paste it from the chat; check and publish what the AI made of it; renew; the page refreshes itself while a post is being read |
 | `…/members` | First names only, membership, progress, dates; let in or decline (if approval is on); remind people who are stuck |
 | `…/invites` | Paste up to 500 emails or numbers (local numbers become +234); what was sent and who joined |
+| `…/free-access` | Ask i-jobs for free days for members: how many days, members waiting to pay and/or people who join until a date, at most how many people, and why; past requests with what i-jobs decided and how many people have had it; withdraw a waiting request |
 | `…/earnings` | Balance, on hold, next payout date, payout history |
 | `…/codes` | Buy Selar codes (pays through Paga) and download each paid batch as a CSV (`/app/owner/batches/[id]/csv`) |
 | `…/settings` | Description, price and period, free week (when texts are on), approval |
@@ -118,6 +122,8 @@ the engine enforces the same rules. Old `/app/admin/...` links redirect here.
 | `/master` | analytics | Overview: headline figures with the period before (7 days, 30 days, 90 days, 12 months), what's waiting right now, Chart.js charts (money in split into i-jobs' share and owners' share, growth, applications, new jobs, AI use, failed payments, registration codes used), each with a table view, breakdowns and the biggest communities |
 | `/master/review` | moderation, communities | The review queue: jobs (approve, remove, remove as scam with an optional strike, escalate), new communities (approve, ask for more, reject; ban with communities), strike appeals, employers. Also: take down any live job |
 | `/master/communities`, `/[id]` | communities, moderation, payouts (list also codes) | Every community with owner, status, members and money; the detail page has members by status, recent payments, approve and ban |
+| `/master/jobs`, `/new`, `/[id]` | moderation | Jobs i-jobs posts itself: a form (title, company, description, who can apply, kind of job, area of work, apply link or email, pay, deadline, skills); live at once everywhere for 30 days with no review; a post the scam check flags needs a tick to confirm; edit, renew, take down; list with how many were matched and applied |
+| `/master/free-access`, `/[id]` | communities | Owners' requests for free days, waiting first: approve (with an optional note) or turn down (with a reason sent to the owner); revoke approved free access for everyone or for one person; who each request covers |
 | `/master/people` | support, privacy | Find someone by name, email, phone or id: their communities, sites and flags |
 | `/master/support`, `/[id]` | support | Tickets oldest first; reply and resolve |
 | `/master/data-requests` | privacy | Open requests; stop a deletion in its 48 hours; close corrections and reviews |

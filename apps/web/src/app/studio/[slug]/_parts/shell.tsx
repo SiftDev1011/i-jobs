@@ -17,6 +17,7 @@ const P: Record<string, string> = {
   jobs: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16',
   earnings: 'M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3 4.5 1.3 4.5 3-2 3-4.5 3-4.5-1.3-4.5-3',
   codes: 'M15 7a3 3 0 11-2.8 4H4v3h2v-2h2v2h2v-2h2.2A3 3 0 1115 7z',
+  gift: 'M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.2C7 7 9.5 7 12 7zM12 7c1.5-3 5-3.5 5-1.2C17 7 14.5 7 12 7z',
   settings: 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4',
   menu: 'M4 7h16M4 12h16M4 17h16',
   out: 'M14 5l7 7-7 7M21 12H9M5 4v16',
@@ -28,7 +29,7 @@ const Ico = ({ d, size = 18 }: { d: string; size?: number }) => (
 const GROUPS: { label: string | null; items: { path: string; label: string; icon: string; fresh?: boolean }[] }[] = [
   { label: null, items: [{ path: '', label: 'Overview', icon: 'overview' }] },
   { label: 'Your space', items: [{ path: '/brand', label: 'Look and feel', icon: 'brand', fresh: true }, { path: '/feed', label: 'Job feed', icon: 'feed', fresh: true }, { path: '/updates', label: 'Updates', icon: 'updates', fresh: true }, { path: '/jobs', label: 'Post a job', icon: 'jobs' }] },
-  { label: 'People', items: [{ path: '/members', label: 'Members', icon: 'members' }, { path: '/invites', label: 'Invites', icon: 'invites' }] },
+  { label: 'People', items: [{ path: '/members', label: 'Members', icon: 'members' }, { path: '/invites', label: 'Invites', icon: 'invites' }, { path: '/free-access', label: 'Free access', icon: 'gift', fresh: true }] },
   { label: 'Money', items: [{ path: '/earnings', label: 'Earnings', icon: 'earnings' }, { path: '/codes', label: 'Selar codes', icon: 'codes' }] },
   { label: null, items: [{ path: '/settings', label: 'Price and settings', icon: 'settings' }] },
 ];

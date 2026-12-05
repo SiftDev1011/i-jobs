@@ -44,10 +44,10 @@ const comm = await one(`insert into communities (owner_user_id, name, slug, invi
 const ada = await one(`insert into users (email, full_name, phone) values ('ada@example.com', 'Ada Okafor', '+2348020000002') returning id`)
 
 // ---------------------------------------------------------------- tests
-await test('Seeds load: 3 sites, 24 outside sources plus 3 of our own', async () => {
+await test('Seeds load: 3 sites, 24 outside sources plus 4 of our own', async () => {
   assert.equal(Number((await one(`select count(*) c from sites`)).c), 3)
   assert.equal(Number((await one(`select count(*) c from sources where kind not in ('community_paste','employer_post','platform_post')`)).c), 24)
-  assert.equal(Number((await one(`select count(*) c from sources where kind in ('community_paste','employer_post','platform_post')`)).c), 3)
+  assert.equal(Number((await one(`select count(*) c from sources where kind in ('community_paste','employer_post','platform_post')`)).c), 4) // community posts, employer posts, Remote Hustle, i-jobs staff
 })
 
 await test('Remotive and Himalayas stay on the free job finds page only', async () => {

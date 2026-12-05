@@ -40,9 +40,10 @@ export default async function MembershipPage({ params, searchParams }: { params:
     return (
       <main className={u.page}>
         <h1 className={u.h1}>{m.community.name}</h1>
-        <p className={`${u.notice} ${u.good}`}>You&rsquo;re in{m.status === 'trialing' ? ' on your free week' : ''}{m.current_period_end ? ` until ${new Date(m.current_period_end).toLocaleDateString('en-NG', { timeZone: 'Africa/Lagos',  day: 'numeric', month: 'long' })}` : ''}.</p>
-        {m.status === 'trialing' && payNote}
-        {m.status === 'trialing' && payments && (
+        <p className={`${u.notice} ${u.good}`}>You&rsquo;re in{m.status === 'trialing' ? ' on your free week' : m.free_until ? ' with free access' : ''}{m.current_period_end ? ` until ${new Date(m.current_period_end).toLocaleDateString('en-NG', { timeZone: 'Africa/Lagos',  day: 'numeric', month: 'long' })}` : ''}.</p>
+        {m.free_until && <p className={u.muted}>Your community arranged free days for you. Pay before they end to keep your matches and autopilot running; paying early adds your month after the free days.</p>}
+        {(m.status === 'trialing' || m.free_until) && payNote}
+        {(m.status === 'trialing' || m.free_until) && payments && (
           <form action={startCheckout}><input type="hidden" name="membership" value={m.id} /><button className="btn btn-green">Pay now{price ? ` (${price})` : ''}</button></form>
         )}
         <Link className="btn btn-plain btn-sm" href="/app">Back home</Link>

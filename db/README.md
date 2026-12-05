@@ -5,7 +5,7 @@ PostgreSQL 16+ with pgvector. One database serves i-jobs, Remote Hustle, School1
 ```
 db/
   migrations/0001_init.sql          the full schema: 61 tables, 9 views, rules and triggers
-  seeds/0001_reference_data.sql     sites, 27 job sources with their rules, Groq models, AI budgets
+  seeds/0001_reference_data.sql     sites, 28 job sources with their rules (24 outside, 4 of our own), Groq models, AI budgets
   tests/schema.test.mjs             runs both on an in-memory Postgres and checks 19 rules
 ```
 
@@ -40,6 +40,7 @@ Before production, replace everything marked `REPLACE-ME` (partner key hashes) a
 | Communities | `owner_profiles`, `communities`, `community_verifications`, `community_strikes`, `community_invites`, `memberships`, `trial_claims` | Owner checks, pricing, invites, trials, member progress |
 | Selar codes | `code_batches`, `access_codes` | Prepaid single-use codes |
 | Community spaces | `community_media`, `community_feeds`, `community_job_picks`, `community_announcements` (with `communities.tagline`, `accent_color`, `welcome_message`, `logo_media_id`, `cover_media_id`) | Each community's brand and pictures, the focus of its job feed, pinned and hidden jobs, updates to members |
+| Free access | `free_access_requests`, `free_access_grants` (with `memberships.free_access_until`) | Owners' requests for free days and staff decisions; each person a request covered and what their membership was before, so revoking can put it back. Free days add nothing to the ledger; `community_funnel.paid` leaves them out and `free_access` counts them |
 | Master Workplace | `staff_invites`, `platform_settings`, `registration_codes`, `registration_code_uses` | Staff invitations (with `staff_members.is_master` and `permissions`), switches like "codes needed to join", registration codes and who used them |
 | Money | `payments`, `ledger_entries`, `payouts`, `refunds`, `fraud_signals` | Paga payments and our own double-entry ledger |
 | Job sources | `sources`, `source_boards`, `source_runs` | Each source's rules, company boards, health checks |
@@ -91,7 +92,7 @@ The application should still check these, but the database refuses anything that
 - **Money:** every event in the ledger must balance to zero. `ledger_unbalanced` should always be empty.
 - **Site isolation:** row-level security keeps each partner site to its own rows. The API connects as a non-owner role and sets `app.site_id` per request; background workers set `app.role = 'engine'`.
 
-## The AI token budget (Groq free tier only)
+## The AI token budget (Groq free or Developer plan)
 
 Groq's free plan gives each model about 200,000 tokens and 1,000 requests a day, plus 30 requests and 8,000 tokens a minute, shared across the whole account. The schema keeps 10% spare, so 180,000 usable tokens a model.
 
@@ -123,7 +124,7 @@ SELECT ai_settle(current_date, 'groq:openai/gpt-oss-120b', 'app_paragraph', 1400
 
 When `ai_reserve` returns NULL, the worker re-queues the job for after midnight UTC, and the user sees "Scheduled for tomorrow". The per-minute limits (30 requests, 8,000 tokens) are handled by the BullMQ rate limiter in Redis, not here. `ai_budget_today` shows what's left; `ai_budget_plan_check` confirms the plan fits each model.
 
-Groq lists the same numbers for its paid Developer plan on its rate-limits page, so check the real free limits on your account's limits page after setup and update `ai_models` if they differ. To move to paid later, change `plan` and the limits; nothing else changes.
+**Moving to Groq's paid Developer plan:** add billing in the Groq console (Settings, Billing, Plans) and set a spend limit there. Then set `GROQ_PLAN=developer` in `infra/.env` and run `docker compose up -d`: the migrate step applies the Developer numbers from `seeds/0001_reference_data.sql` (about 300 CVs a day instead of 16). Back to `free` the same way. Never edit `ai_models` or `ai_task_budgets` by hand: every deploy re-applies the seed values. To change a number, change the seed file.
 
 ## Design notes
 

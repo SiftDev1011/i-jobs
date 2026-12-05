@@ -51,6 +51,8 @@ const schema = z
     // AI: Groq free tier. Without a key, AI work waits (never fails) and code-only paths still run.
     GROQ_API_KEY: z.string().optional(),
     GROQ_BASE_URL: z.string().default('https://api.groq.com/openai/v1'),
+    /** Which Groq limits deploys apply (db/seeds/0001_reference_data.sql): free, or developer once billing is on. */
+    GROQ_PLAN: z.enum(['free', 'developer']).default('free'),
     AI_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
 
     // Embeddings: Voyage. Without a key, matching uses skills and titles only.

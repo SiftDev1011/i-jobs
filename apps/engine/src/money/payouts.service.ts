@@ -97,6 +97,7 @@ export class PayoutsService {
         -- Many paid members who never set anything up: possibly owner-bought memberships.
         SELECT 'inactive_paid_members', m.community_id, jsonb_build_object('paid', count(*), 'never_set_up', count(*) FILTER (WHERE m.onboarding_step IN ('joined', 'paid')))
           FROM memberships m WHERE m.status = 'active' AND m.current_period_start < now() - interval '14 days'
+           AND (m.free_access_until IS NULL OR m.free_access_until < now()) -- free days staff approved are not owner-bought
          GROUP BY m.community_id HAVING count(*) >= 10 AND count(*) FILTER (WHERE m.onboarding_step IN ('joined', 'paid')) >= 0.7 * count(*)
         UNION ALL
         -- Refunds and reversals piling up.

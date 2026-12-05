@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from
 import { z } from 'zod';
 import { Actor, Auth, CurrentActor, requireMaster, requirePermission, STAFF_PERMISSIONS, staffOf, userIdOf } from '../auth/actor';
 import { Uuid, ZodPipe } from '../common/zod';
+import { FreeAccessService } from '../communities/free-access.service';
 import { AnalyticsService, Range } from './analytics.service';
 import { DirectoryService } from './directory.service';
 import { RegistrationCodesService } from './registration-codes.service';
@@ -43,6 +44,10 @@ const PaymentsQuery = z.object({
   limit,
 });
 
+const FreeAccessQuery = z.object({ status: z.enum(['pending', 'approved', 'rejected', 'cancelled', 'revoked']).optional(), cursor: z.string().max(300).optional(), limit });
+const ApproveBody = z.object({ note: z.string().trim().max(1000).nullable().optional() }).strict();
+const NoteBody = z.object({ note: z.string().trim().min(3, 'Say why, in a few words').max(1000) }).strict();
+
 /**
  * The Master Workplace: the i-jobs master and staff. Every route needs a staff member; each checks the
  * permission it needs (the master can do everything). Managing staff, settings and the activity log
@@ -57,6 +62,7 @@ export class MasterController {
     private readonly codes: RegistrationCodesService,
     private readonly analytics: AnalyticsService,
     private readonly directory: DirectoryService,
+    private readonly freeAccess: FreeAccessService,
   ) {}
 
   /** Who is signed in to the Master Workplace and what they can open. */
@@ -175,6 +181,48 @@ export class MasterController {
   enableCode(@CurrentActor() a: Actor, @Param('codeId', new ZodPipe(Uuid)) id: string) {
     requirePermission(a, 'codes');
     return this.codes.setDisabled(id, false, userIdOf(a));
+  }
+
+  // ------------------------------------------------------------------ free access (owners ask, staff decide)
+
+  @Get('free-access')
+  freeAccessList(@CurrentActor() a: Actor, @Query(new ZodPipe(FreeAccessQuery)) q: z.infer<typeof FreeAccessQuery>) {
+    requirePermission(a, 'communities');
+    return this.freeAccess.list(q);
+  }
+
+  @Get('free-access/:requestId')
+  freeAccessDetail(@CurrentActor() a: Actor, @Param('requestId', new ZodPipe(Uuid)) id: string) {
+    requirePermission(a, 'communities');
+    return this.freeAccess.detail(id);
+  }
+
+  @Post('free-access/:requestId/approve')
+  @HttpCode(200)
+  approveFreeAccess(@CurrentActor() a: Actor, @Param('requestId', new ZodPipe(Uuid)) id: string, @Body(new ZodPipe(ApproveBody)) b: z.infer<typeof ApproveBody>) {
+    requirePermission(a, 'communities');
+    return this.freeAccess.approve(id, userIdOf(a), b.note);
+  }
+
+  @Post('free-access/:requestId/reject')
+  @HttpCode(200)
+  rejectFreeAccess(@CurrentActor() a: Actor, @Param('requestId', new ZodPipe(Uuid)) id: string, @Body(new ZodPipe(NoteBody)) b: z.infer<typeof NoteBody>) {
+    requirePermission(a, 'communities');
+    return this.freeAccess.reject(id, userIdOf(a), b.note);
+  }
+
+  @Post('free-access/:requestId/revoke')
+  @HttpCode(200)
+  revokeFreeAccess(@CurrentActor() a: Actor, @Param('requestId', new ZodPipe(Uuid)) id: string, @Body(new ZodPipe(NoteBody)) b: z.infer<typeof NoteBody>) {
+    requirePermission(a, 'communities');
+    return this.freeAccess.revokeRequest(id, userIdOf(a), b.note);
+  }
+
+  @Post('free-access/grants/:grantId/revoke')
+  @HttpCode(200)
+  revokeFreeAccessGrant(@CurrentActor() a: Actor, @Param('grantId', new ZodPipe(Uuid)) id: string, @Body(new ZodPipe(NoteBody)) b: z.infer<typeof NoteBody>) {
+    requirePermission(a, 'communities');
+    return this.freeAccess.revokeGrant(id, userIdOf(a), b.note);
   }
 
   // ------------------------------------------------------------------ lists

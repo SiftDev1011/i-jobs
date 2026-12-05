@@ -125,3 +125,33 @@ export async function deleteUpdate(id: string, updateId: string): Promise<Result
     return undefined;
   }, PATHS);
 }
+
+// ------------------------------------------------------------------ free access (i-jobs staff decide)
+
+export async function requestFreeAccess(id: string, _: unknown, f: FormData): Promise<Result> {
+  const days = Number(text(f, 'days'));
+  const max = Number(text(f, 'max_people'));
+  const reason = text(f, 'reason');
+  const date = text(f, 'new_joiners_until');
+  const includeWaiting = checked(f, 'include_waiting');
+  if (!Number.isInteger(days) || days < 1 || days > 90) return { ok: false, error: 'Choose between 1 and 90 free days.', field: 'days' };
+  if (!Number.isInteger(max) || max < 1 || max > 5000) return { ok: false, error: 'Say how many people at most, from 1 to 5,000.', field: 'max_people' };
+  if (!includeWaiting && !date) return { ok: false, error: 'Choose members waiting to pay, people who join until a date, or both.', field: 'include_waiting' };
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'Pick a date for new joiners.', field: 'new_joiners_until' };
+  if (reason.length < 3) return { ok: false, error: 'Tell i-jobs why, in a sentence.', field: 'reason' };
+  return act(async () => {
+    must(await (await engine()).POST('/owner/communities/{communityId}/free-access', {
+      ...path(id),
+      // New joiners are covered to the end of the chosen day, Lagos time.
+      body: { days, max_people: max, include_waiting: includeWaiting, new_joiners_until: date ? `${date}T23:59:00+01:00` : null, reason: reason.slice(0, 1000) },
+    }));
+    return undefined;
+  }, PATHS);
+}
+
+export async function cancelFreeAccess(id: string, requestId: string): Promise<Result> {
+  return act(async () => {
+    must(await (await engine()).DELETE('/owner/communities/{communityId}/free-access/{requestId}', { params: { path: { communityId: id, requestId } } }));
+    return undefined;
+  }, PATHS);
+}

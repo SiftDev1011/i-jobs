@@ -6,6 +6,7 @@ import { Problem } from '../common/problem';
 import { Uuid, ZodPipe } from '../common/zod';
 import { StorageService } from '../storage/storage.service';
 import { SpaceService } from './space.service';
+import { FREE_ACCESS_LIMITS, FreeAccessService } from './free-access.service';
 import { IMAGE_TYPES, StudioService } from './studio.service';
 
 const Slug = z.string().regex(/^[a-z0-9-]{3,40}$/i);
@@ -37,6 +38,13 @@ const FocusBody = z.object({
 }).strict();
 const PickBody = z.object({ job_id: Uuid, kind: z.enum(['pinned', 'hidden']), note: z.string().trim().max(280).nullable().optional() }).strict();
 const AnnouncementBody = z.object({ title: z.string().trim().min(3).max(120), body: z.string().trim().min(1).max(4000), pinned: z.boolean().default(false) }).strict();
+const FreeAccessBody = z.object({
+  days: z.number().int().min(1).max(FREE_ACCESS_LIMITS.maxDays),
+  max_people: z.number().int().min(1).max(FREE_ACCESS_LIMITS.maxPeople),
+  include_waiting: z.boolean().default(true),
+  new_joiners_until: z.iso.datetime({ offset: true }).nullable().optional(),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
 const AnnouncementEdit = z.object({ title: z.string().trim().min(3).max(120).optional(), body: z.string().trim().min(1).max(4000).optional(), pinned: z.boolean().optional() }).strict();
 
 /** Signed-in people get their own view of a space; partner sites and visitors get the public one. */
@@ -51,6 +59,7 @@ export class SpacesController {
     private readonly spaces: SpaceService,
     private readonly studio: StudioService,
     private readonly storage: StorageService,
+    private readonly freeAccess: FreeAccessService,
   ) {}
 
   // ------------------------------------------------------------------ spaces
@@ -169,5 +178,26 @@ export class SpacesController {
   @HttpCode(204)
   async deleteAnnouncement(@CurrentActor() a: Actor, @Param('communityId', new ZodPipe(Uuid)) id: string, @Param('announcementId', new ZodPipe(Uuid)) aid: string) {
     await this.studio.deleteAnnouncement(userIdOf(a), id, aid);
+  }
+
+  // ------------------------------------------------------------------ free access
+
+  @Auth('user')
+  @Get('owner/communities/:communityId/free-access')
+  freeAccessRequests(@CurrentActor() a: Actor, @Param('communityId', new ZodPipe(Uuid)) id: string) {
+    return this.freeAccess.forOwner(userIdOf(a), id);
+  }
+
+  @Auth('user')
+  @Post('owner/communities/:communityId/free-access')
+  requestFreeAccess(@CurrentActor() a: Actor, @Param('communityId', new ZodPipe(Uuid)) id: string, @Body(new ZodPipe(FreeAccessBody)) b: z.infer<typeof FreeAccessBody>) {
+    return this.freeAccess.request(userIdOf(a), id, b);
+  }
+
+  @Auth('user')
+  @Delete('owner/communities/:communityId/free-access/:requestId')
+  @HttpCode(204)
+  async cancelFreeAccess(@CurrentActor() a: Actor, @Param('communityId', new ZodPipe(Uuid)) id: string, @Param('requestId', new ZodPipe(Uuid)) rid: string) {
+    await this.freeAccess.cancel(userIdOf(a), id, rid);
   }
 }

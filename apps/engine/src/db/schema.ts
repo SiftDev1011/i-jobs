@@ -55,6 +55,8 @@ export type FlagStatus = "confirmed" | "dismissed" | "open";
 
 export type FraudKind = "chargeback_spike" | "inactive_paid_members" | "other" | "shared_card" | "shared_device" | "shared_network" | "trial_abuse";
 
+export type FreeAccessStatus = "approved" | "cancelled" | "pending" | "rejected" | "revoked";
+
 export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
   ? ColumnType<S, I | undefined, U>
   : ColumnType<T, T | undefined, T>;
@@ -395,6 +397,7 @@ export interface CommunityFeeds {
 export interface CommunityFunnel {
   awaiting_approval: Int8 | null;
   community_id: string | null;
+  free_access: Int8 | null;
   fully_set_up: Int8 | null;
   invited: Int8 | null;
   joined: Int8 | null;
@@ -573,6 +576,40 @@ export interface FraudSignals {
   resolved_at: Timestamp | null;
   status: Generated<FlagStatus>;
   user_id: string | null;
+}
+
+export interface FreeAccessGrants {
+  community_id: string;
+  created_at: Generated<Timestamp>;
+  days: number;
+  free_until: Timestamp;
+  id: Generated<string>;
+  membership_id: string;
+  previous_period_end: Timestamp | null;
+  previous_period_start: Timestamp | null;
+  previous_status: MembershipStatus;
+  request_id: string;
+  revoke_note: string | null;
+  revoked_at: Timestamp | null;
+  revoked_by: string | null;
+  user_id: string;
+}
+
+export interface FreeAccessRequests {
+  community_id: string;
+  created_at: Generated<Timestamp>;
+  days: number;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  decision_note: string | null;
+  id: Generated<string>;
+  include_waiting: Generated<boolean>;
+  max_people: number;
+  new_joiners_until: Timestamp | null;
+  reason: string;
+  requested_by: string;
+  status: Generated<FreeAccessStatus>;
+  updated_at: Generated<Timestamp>;
 }
 
 export interface GuardianConsents {
@@ -785,6 +822,7 @@ export interface Memberships {
   created_at: Generated<Timestamp>;
   current_period_end: Timestamp | null;
   current_period_start: Timestamp | null;
+  free_access_until: Timestamp | null;
   id: Generated<string>;
   invite_id: string | null;
   last_nudged_at: Timestamp | null;
@@ -1304,6 +1342,8 @@ export interface DB {
   employers: Employers;
   faq_articles: FaqArticles;
   fraud_signals: FraudSignals;
+  free_access_grants: FreeAccessGrants;
+  free_access_requests: FreeAccessRequests;
   guardian_consents: GuardianConsents;
   idempotency_keys: IdempotencyKeys;
   job_finds_public: JobFindsPublic;

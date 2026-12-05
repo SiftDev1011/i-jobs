@@ -2,12 +2,14 @@
 export type Permission = 'communities' | 'moderation' | 'payouts' | 'support' | 'privacy' | 'sources' | 'codes' | 'analytics';
 export type Access = { isMaster: boolean; permissions: Permission[] };
 
-export type AreaIcon = 'overview' | 'review' | 'community' | 'people' | 'support' | 'privacy' | 'payments' | 'payouts' | 'codes' | 'sources' | 'ai' | 'team' | 'activity' | 'settings';
+export type AreaIcon = 'overview' | 'review' | 'community' | 'gift' | 'jobs' | 'people' | 'support' | 'privacy' | 'payments' | 'payouts' | 'codes' | 'sources' | 'ai' | 'team' | 'activity' | 'settings';
 
 export const AREAS = [
   { href: '/master', label: 'Overview', icon: 'overview', group: null, any: ['analytics'] },
   { href: '/master/review', label: 'Review queue', icon: 'review', group: 'Operate', any: ['moderation', 'communities'] },
+  { href: '/master/jobs', label: 'Post a job', icon: 'jobs', group: 'Operate', any: ['moderation'] },
   { href: '/master/communities', label: 'Communities', icon: 'community', group: 'Operate', any: ['communities', 'moderation', 'payouts', 'codes'] },
+  { href: '/master/free-access', label: 'Free access', icon: 'gift', group: 'Operate', any: ['communities'] },
   { href: '/master/people', label: 'People', icon: 'people', group: 'Operate', any: ['support', 'privacy'] },
   { href: '/master/support', label: 'Support', icon: 'support', group: 'Operate', any: ['support'] },
   { href: '/master/data-requests', label: 'Data requests', icon: 'privacy', group: 'Operate', any: ['privacy'] },

@@ -2216,6 +2216,47 @@ export interface paths {
         patch: operations["editCommunityAnnouncement"];
         trace?: never;
     };
+    "/owner/communities/{communityId}/free-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Free access requests for this community
+         * @description How many members are waiting to pay, and the owner's requests for free days with how many people each covers.
+         */
+        get: operations["listFreeAccessRequests"];
+        put?: never;
+        /**
+         * Ask i-jobs for free days for members
+         * @description Covers members waiting to pay when it is approved (include_waiting), people who join until new_joiners_until, or both, up to max_people. Nothing changes until i-jobs staff approve it. One waiting request at a time. Free days earn the owner nothing.
+         */
+        post: operations["requestFreeAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/communities/{communityId}/free-access/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Withdraw a waiting request */
+        delete: operations["cancelFreeAccessRequest"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/master/me": {
         parameters: {
             query?: never;
@@ -2491,6 +2532,176 @@ export interface paths {
         put?: never;
         /** Switch a code back on */
         post: operations["enableRegistrationCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Jobs i-jobs staff posted
+         * @description Needs the `moderation` permission.
+         */
+        get: operations["listStaffJobs"];
+        put?: never;
+        /**
+         * Post a job as i-jobs
+         * @description Live at once in job search, community feeds and matching, as a checked job (autopilot can apply to email ones). Expires in 30 days, or at the deadline if sooner. The usual scam check runs; a flagged post is refused with `scam_flags` (the reasons are in the title) unless confirm_flags is true. Take one down with POST /admin/jobs/{jobId}/takedown.
+         */
+        post: operations["postStaffJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/jobs/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One staff post, for editing */
+        get: operations["getStaffJob"];
+        /**
+         * Change a staff post
+         * @description A new title or description means it is matched again. A job that was taken down can't be edited.
+         */
+        put: operations["editStaffJob"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/jobs/{jobId}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Another 30 days (brings back an expired post) */
+        post: operations["renewStaffJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/free-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Free access requests from owners
+         * @description Needs the `communities` permission.
+         */
+        get: operations["listFreeAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/free-access/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One request and everyone it covers */
+        get: operations["getFreeAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/free-access/{requestId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve; members covered get the free days at once */
+        post: operations["approveFreeAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/free-access/{requestId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn a request down, saying why */
+        post: operations["rejectFreeAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/free-access/{requestId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End approved free access for everyone it covers
+         * @description No more new joiners, and everyone still on its free days loses them. Anyone who paid on top keeps what they paid for, starting now.
+         */
+        post: operations["revokeFreeAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master/free-access/grants/{grantId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End one person's free days */
+        post: operations["revokeFreeAccessGrant"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3061,6 +3272,149 @@ export interface components {
             };
             max_pinned?: number;
         };
+        StaffJobInput: {
+            title: string;
+            company_name: string;
+            description: string;
+            /** @enum {string} */
+            location_scope: "worldwide" | "restricted";
+            allowed_countries?: string[];
+            /** @enum {string|null} */
+            employment_type?: "full_time" | "part_time" | "contract" | "freelance" | "internship" | "graduate" | "temporary" | null;
+            /**
+             * @description Worked out from the title when left out.
+             * @enum {string|null}
+             */
+            category?: "engineering" | "data" | "design" | "product" | "marketing" | "sales" | "customer-support" | "writing" | "operations" | "finance" | "hr" | "education" | "health" | "legal" | "ngo" | "internships" | "other" | null;
+            pay?: {
+                min_minor?: number | null;
+                max_minor?: number | null;
+                currency?: string | null;
+                /** @enum {string|null} */
+                period?: "hour" | "day" | "week" | "month" | "year" | "project" | null;
+            } | null;
+            /**
+             * Format: uri
+             * @description https only. Give this or apply_email, not both.
+             */
+            apply_url?: string | null;
+            /** Format: email */
+            apply_email?: string | null;
+            /** Format: date-time */
+            deadline_at?: string | null;
+            skills?: string[];
+            /** @description Post even though the scam check flagged it. */
+            confirm_flags?: boolean;
+        };
+        StaffJob: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            company_name: string;
+            description: string;
+            /** @enum {string} */
+            location_scope: "worldwide" | "restricted";
+            allowed_countries: string[];
+            employment_type: string | null;
+            category: string | null;
+            pay: {
+                min_minor?: number | null;
+                max_minor?: number | null;
+                currency?: string | null;
+                period?: string | null;
+            };
+            apply_url: string | null;
+            apply_email: string | null;
+            /** Format: date-time */
+            deadline_at: string | null;
+            skills: string[];
+            status: string;
+            closed_reason: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string | null;
+        };
+        StaffJobRow: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            company_name: string;
+            status: string;
+            closed_reason: string | null;
+            location_scope: string;
+            allowed_countries: string[];
+            employment_type: string | null;
+            category: string | null;
+            apply_method: string;
+            /** @description First name of the staff member. */
+            posted_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string | null;
+            applications: number;
+            /** @description Members it was matched to. */
+            matched: number;
+        };
+        FreeAccessRequest: {
+            /** Format: uuid */
+            id: string;
+            community: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                slug: string;
+            };
+            /** @description The owner's first name. */
+            requested_by: string;
+            days: number;
+            max_people: number;
+            include_waiting: boolean;
+            /** Format: date-time */
+            new_joiners_until: string | null;
+            /** @description Approved, before new_joiners_until, and not yet full. */
+            taking_new_joiners: boolean;
+            reason: string;
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected" | "cancelled" | "revoked";
+            /** Format: date-time */
+            decided_at: string | null;
+            /** @description First name of the staff member. */
+            decided_by: string | null;
+            decision_note: string | null;
+            /** Format: date-time */
+            created_at: string;
+            people: {
+                /** @description People this request has covered. */
+                granted: number;
+                on_free_days_now: number;
+                /** @description Members of the community waiting to pay now. */
+                waiting_to_pay: number;
+            };
+        };
+        FreeAccessDetail: components["schemas"]["FreeAccessRequest"] & {
+            grants: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                membership_id: string;
+                name: string | null;
+                email: string | null;
+                days: number;
+                /** Format: date-time */
+                free_until: string;
+                /** Format: date-time */
+                granted_at: string;
+                /** Format: date-time */
+                revoked_at: string | null;
+                revoke_note: string | null;
+                active: boolean;
+            }[];
+        };
+        FreeAccessNote: {
+            note: string;
+        };
         Announcement: {
             /** Format: uuid */
             id: string;
@@ -3186,6 +3540,11 @@ export interface components {
             trial_ends_at?: string | null;
             /** Format: date-time */
             current_period_end?: string | null;
+            /**
+             * Format: date-time
+             * @description End of free days i-jobs approved (still running). Paying now starts a paid period after them.
+             */
+            free_until?: string | null;
             /** @description True when the community was banned and the member can switch. */
             switch_offer?: boolean;
         };
@@ -7800,6 +8159,115 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    listFreeAccessRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                communityId: components["parameters"]["CommunityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        waiting_to_pay: number;
+                        limits: {
+                            max_days: number;
+                            max_people: number;
+                            max_window_days: number;
+                        };
+                        items: components["schemas"]["FreeAccessRequest"][];
+                    };
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    requestFreeAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                communityId: components["parameters"]["CommunityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    days: number;
+                    max_people: number;
+                    /** @default true */
+                    include_waiting?: boolean;
+                    /**
+                     * Format: date-time
+                     * @description At most 60 days ahead.
+                     */
+                    new_joiners_until?: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Sent to i-jobs. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeAccessRequest"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description `request_pending` or `community_not_active`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `nobody_covered`, `date_in_past` or `window_too_long`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancelFreeAccessRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                communityId: components["parameters"]["CommunityId"];
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Withdrawn. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
     getMasterMe: {
         parameters: {
             query?: never;
@@ -8303,6 +8771,349 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+        };
+    };
+    listStaffJobs: {
+        parameters: {
+            query?: {
+                status?: "live" | "ended";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["StaffJobRow"][];
+                        next_cursor: string | null;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    postStaffJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffJobInput"];
+            };
+        };
+        responses: {
+            /** @description Live. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffJob"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            /** @description `duplicate_job`: the same company, title and place is already live. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `scam_flags`, `countries_required`, `apply_route_required`, `one_apply_route`, `deadline_passed`, `pay_range` or `pay_currency`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getStaffJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffJob"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    editStaffJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffJobInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffJob"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description As when posting. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    renewStaffJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffJob"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `job_removed` or `deadline_passed`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listFreeAccess: {
+        parameters: {
+            query?: {
+                status?: "pending" | "approved" | "rejected" | "cancelled" | "revoked";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["FreeAccessRequest"][];
+                        next_cursor: string | null;
+                        /** @description Requests waiting for a decision. */
+                        pending: number;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getFreeAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeAccessDetail"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    approveFreeAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Approved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeAccessRequest"] & {
+                        granted_now: number;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    rejectFreeAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreeAccessNote"];
+            };
+        };
+        responses: {
+            /** @description Turned down. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeAccessRequest"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    revokeFreeAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreeAccessNote"];
+            };
+        };
+        responses: {
+            /** @description Revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeAccessRequest"] & {
+                        revoked_now: number;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    revokeFreeAccessGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                grantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreeAccessNote"];
+            };
+        };
+        responses: {
+            /** @description Revoked. Returns the whole request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeAccessDetail"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listAllCommunities: {

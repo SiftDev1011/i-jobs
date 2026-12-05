@@ -4,6 +4,7 @@ import { useActionState, useState } from 'react';
 import { postEmployerJob } from '@/app/actions/employer';
 import type { Result } from '@/lib/act';
 import u from '../../_ui/ui.module.css';
+import { keepTyped } from '@/lib/keep-typed';
 
 export function JobForm({ employerId, domain, myEmail }: { employerId: string; domain: string; myEmail: string | null }) {
   const [r, act, pending] = useActionState<Result | null, FormData>(postEmployerJob.bind(null, employerId), null);
@@ -14,7 +15,7 @@ export function JobForm({ employerId, domain, myEmail }: { employerId: string; d
   const onDomain = myEmail && domain && myEmail.toLowerCase().endsWith(`@${domain.toLowerCase()}`) ? myEmail : '';
 
   return (
-    <form action={act} className={u.form}>
+    <form onSubmit={keepTyped(act)} className={u.form}>
       <div className={u.field}><label htmlFor="title">Job title</label><input className="input" id="title" name="title" required minLength={3} maxLength={200} placeholder="Customer Support Lead" />{err('title')}</div>
       <div className={u.field}>
         <label htmlFor="description">Description</label>

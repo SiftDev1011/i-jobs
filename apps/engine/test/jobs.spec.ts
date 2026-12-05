@@ -166,7 +166,7 @@ describe('Jobs API', () => {
 
     it('lists sources with health and changes their rules, with an audit trail', async () => {
       const list = (await ctx.http().get('/v1/admin/sources').set(admin.auth).expect(200)).body;
-      expect(list).toHaveLength(27);
+      expect(list).toHaveLength(28);
       expect(list.find((s: any) => s.key === 'remotive')).toMatchObject({ display: 'job_finds_only', health: { jobs_live: expect.any(Number), failures_in_a_row: expect.any(Number) } });
 
       const res = await ctx.http().patch('/v1/admin/sources/remotive').set(admin.auth).send({ display: 'full', allow_paywall: true, notes: 'Written permission received.' }).expect(200);

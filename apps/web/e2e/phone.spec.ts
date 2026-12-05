@@ -21,7 +21,7 @@ test.describe('on a phone', () => {
 
   test('Owner Studio and space pages, the Studio menu, and the app’s More sheet', async ({ page }) => {
     await signIn(page, DEMO.owner);
-    for (const tab of ['', '/brand', '/feed', '/updates', '/members', '/invites', '/jobs', '/earnings', '/codes', '/settings']) {
+    for (const tab of ['', '/brand', '/feed', '/updates', '/members', '/invites', '/free-access', '/jobs', '/earnings', '/codes', '/settings']) {
       await page.goto(`/studio/lagos-tech${tab}`);
       expect(await scrollsSideways(page), tab || 'overview').toBe(false);
     }
@@ -42,7 +42,7 @@ test.describe('on a phone', () => {
 
   test('Master Workplace pages, and its menu', async ({ page }) => {
     await signIn(page, DEMO.staff);
-    for (const path of ['/master', '/master/review', '/master/communities', '/master/people?q=demo', '/master/support', '/master/data-requests', '/master/payments', '/master/payouts', '/master/codes', '/master/sources', '/master/ai-budget', '/master/team', '/master/activity', '/master/settings']) {
+    for (const path of ['/master', '/master/review', '/master/communities', '/master/jobs', '/master/jobs/new', '/master/free-access', '/master/free-access?status=', '/master/people?q=demo', '/master/support', '/master/data-requests', '/master/payments', '/master/payouts', '/master/codes', '/master/sources', '/master/ai-budget', '/master/team', '/master/activity', '/master/settings']) {
       await page.goto(path);
       expect(await scrollsSideways(page), path).toBe(false);
     }

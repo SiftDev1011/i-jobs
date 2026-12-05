@@ -2877,6 +2877,84 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
 
   # ======================================================== Master Workplace
+  /owner/communities/{communityId}/free-access:
+    get:
+      tags: [Owner Studio]
+      operationId: listFreeAccessRequests
+      summary: Free access requests for this community
+      description: How many members are waiting to pay, and the owner's requests for free days with how many people each covers.
+      parameters: [{ $ref: '#/components/parameters/CommunityId' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [waiting_to_pay, limits, items]
+                properties:
+                  waiting_to_pay: { type: integer }
+                  limits:
+                    type: object
+                    required: [max_days, max_people, max_window_days]
+                    properties:
+                      max_days: { type: integer }
+                      max_people: { type: integer }
+                      max_window_days: { type: integer }
+                  items: { type: array, items: { $ref: '#/components/schemas/FreeAccessRequest' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Owner Studio]
+      operationId: requestFreeAccess
+      summary: Ask i-jobs for free days for members
+      description: >-
+        Covers members waiting to pay when it is approved (include_waiting), people who join until
+        new_joiners_until, or both, up to max_people. Nothing changes until i-jobs staff approve it.
+        One waiting request at a time. Free days earn the owner nothing.
+      parameters: [{ $ref: '#/components/parameters/CommunityId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [days, max_people, reason]
+              properties:
+                days: { type: integer, minimum: 1, maximum: 90 }
+                max_people: { type: integer, minimum: 1, maximum: 5000 }
+                include_waiting: { type: boolean, default: true }
+                new_joiners_until: { type: [string, 'null'], format: date-time, description: At most 60 days ahead. }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '201':
+          description: Sent to i-jobs.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeAccessRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`request_pending` or `community_not_active`.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: '`nobody_covered`, `date_in_past` or `window_too_long`.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /owner/communities/{communityId}/free-access/{requestId}:
+    delete:
+      tags: [Owner Studio]
+      operationId: cancelFreeAccessRequest
+      summary: Withdraw a waiting request
+      parameters:
+        - { $ref: '#/components/parameters/CommunityId' }
+        - { name: requestId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Withdrawn. }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /master/me:
     get:
       tags: [Master]
@@ -3231,6 +3309,259 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/RegistrationCode' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /master/jobs:
+    get:
+      tags: [Master]
+      operationId: listStaffJobs
+      summary: Jobs i-jobs staff posted
+      description: Needs the `moderation` permission.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [live, ended] } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/StaffJobRow' } }
+                  next_cursor: { type: [string, 'null'] }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Master]
+      operationId: postStaffJob
+      summary: Post a job as i-jobs
+      description: >-
+        Live at once in job search, community feeds and matching, as a checked job (autopilot can
+        apply to email ones). Expires in 30 days, or at the deadline if sooner. The usual scam check
+        runs; a flagged post is refused with `scam_flags` (the reasons are in the title) unless
+        confirm_flags is true. Take one down with POST /admin/jobs/{jobId}/takedown.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffJobInput' }
+      responses:
+        '201':
+          description: Live.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffJob' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: '`duplicate_job`: the same company, title and place is already live.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: '`scam_flags`, `countries_required`, `apply_route_required`, `one_apply_route`, `deadline_passed`, `pay_range` or `pay_currency`.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /master/jobs/{jobId}:
+    get:
+      tags: [Master]
+      operationId: getStaffJob
+      summary: One staff post, for editing
+      parameters: [{ name: jobId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffJob' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Master]
+      operationId: editStaffJob
+      summary: Change a staff post
+      description: A new title or description means it is matched again. A job that was taken down can't be edited.
+      parameters: [{ name: jobId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffJobInput' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffJob' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422':
+          description: As when posting.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /master/jobs/{jobId}/renew:
+    post:
+      tags: [Master]
+      operationId: renewStaffJob
+      summary: Another 30 days (brings back an expired post)
+      parameters: [{ name: jobId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200':
+          description: Live again.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffJob' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`job_removed` or `deadline_passed`.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /master/free-access:
+    get:
+      tags: [Master]
+      operationId: listFreeAccess
+      summary: Free access requests from owners
+      description: Needs the `communities` permission.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [pending, approved, rejected, cancelled, revoked] } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor, pending]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/FreeAccessRequest' } }
+                  next_cursor: { type: [string, 'null'] }
+                  pending: { type: integer, description: Requests waiting for a decision. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /master/free-access/{requestId}:
+    get:
+      tags: [Master]
+      operationId: getFreeAccess
+      summary: One request and everyone it covers
+      parameters: [{ name: requestId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeAccessDetail' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /master/free-access/{requestId}/approve:
+    post:
+      tags: [Master]
+      operationId: approveFreeAccess
+      summary: Approve; members covered get the free days at once
+      parameters: [{ name: requestId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: [string, 'null'], maxLength: 1000 }
+      responses:
+        '200':
+          description: Approved.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/FreeAccessRequest' }
+                  - type: object
+                    required: [granted_now]
+                    properties:
+                      granted_now: { type: integer }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /master/free-access/{requestId}/reject:
+    post:
+      tags: [Master]
+      operationId: rejectFreeAccess
+      summary: Turn a request down, saying why
+      parameters: [{ name: requestId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FreeAccessNote' }
+      responses:
+        '200':
+          description: Turned down.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeAccessRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /master/free-access/{requestId}/revoke:
+    post:
+      tags: [Master]
+      operationId: revokeFreeAccess
+      summary: End approved free access for everyone it covers
+      description: No more new joiners, and everyone still on its free days loses them. Anyone who paid on top keeps what they paid for, starting now.
+      parameters: [{ name: requestId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FreeAccessNote' }
+      responses:
+        '200':
+          description: Revoked.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/FreeAccessRequest' }
+                  - type: object
+                    required: [revoked_now]
+                    properties:
+                      revoked_now: { type: integer }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /master/free-access/grants/{grantId}/revoke:
+    post:
+      tags: [Master]
+      operationId: revokeFreeAccessGrant
+      summary: End one person's free days
+      parameters: [{ name: grantId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FreeAccessNote' }
+      responses:
+        '200':
+          description: Revoked. Returns the whole request.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FreeAccessDetail' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /master/communities:
     get:
@@ -3879,6 +4210,139 @@ components:
             next_cursor: { type: [string, 'null'] }
         max_pinned: { type: integer }
 
+    StaffJobInput:
+      type: object
+      required: [title, company_name, description, location_scope]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 200 }
+        company_name: { type: string, minLength: 2, maxLength: 120 }
+        description: { type: string, minLength: 100, maxLength: 20000 }
+        location_scope: { type: string, enum: [worldwide, restricted] }
+        allowed_countries: { type: array, items: { type: string, pattern: '^[A-Za-z]{2}$' }, maxItems: 60 }
+        employment_type: { type: [string, 'null'], enum: [full_time, part_time, contract, freelance, internship, graduate, temporary, null] }
+        category: { type: [string, 'null'], enum: [engineering, data, design, product, marketing, sales, customer-support, writing, operations, finance, hr, education, health, legal, ngo, internships, other, null], description: Worked out from the title when left out. }
+        pay:
+          type: [object, 'null']
+          properties:
+            min_minor: { type: [integer, 'null'], minimum: 0 }
+            max_minor: { type: [integer, 'null'], minimum: 0 }
+            currency: { type: [string, 'null'], pattern: '^[A-Za-z]{3}$' }
+            period: { type: [string, 'null'], enum: [hour, day, week, month, year, project, null] }
+        apply_url: { type: [string, 'null'], format: uri, maxLength: 500, description: 'https only. Give this or apply_email, not both.' }
+        apply_email: { type: [string, 'null'], format: email, maxLength: 254 }
+        deadline_at: { type: [string, 'null'], format: date-time }
+        skills: { type: array, items: { type: string, maxLength: 50 }, maxItems: 15 }
+        confirm_flags: { type: boolean, description: Post even though the scam check flagged it. }
+
+    StaffJob:
+      type: object
+      required: [id, title, company_name, description, location_scope, allowed_countries, employment_type, category, pay, apply_url, apply_email, deadline_at, skills, status, closed_reason, created_at, expires_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        company_name: { type: string }
+        description: { type: string }
+        location_scope: { type: string, enum: [worldwide, restricted] }
+        allowed_countries: { type: array, items: { type: string } }
+        employment_type: { type: [string, 'null'] }
+        category: { type: [string, 'null'] }
+        pay:
+          type: object
+          properties:
+            min_minor: { type: [integer, 'null'] }
+            max_minor: { type: [integer, 'null'] }
+            currency: { type: [string, 'null'] }
+            period: { type: [string, 'null'] }
+        apply_url: { type: [string, 'null'] }
+        apply_email: { type: [string, 'null'] }
+        deadline_at: { type: [string, 'null'], format: date-time }
+        skills: { type: array, items: { type: string } }
+        status: { type: string }
+        closed_reason: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: [string, 'null'], format: date-time }
+
+    StaffJobRow:
+      type: object
+      required: [id, title, company_name, status, closed_reason, location_scope, allowed_countries, employment_type, category, apply_method, posted_by, created_at, expires_at, applications, matched]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        company_name: { type: string }
+        status: { type: string }
+        closed_reason: { type: [string, 'null'] }
+        location_scope: { type: string }
+        allowed_countries: { type: array, items: { type: string } }
+        employment_type: { type: [string, 'null'] }
+        category: { type: [string, 'null'] }
+        apply_method: { type: string }
+        posted_by: { type: [string, 'null'], description: First name of the staff member. }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: [string, 'null'], format: date-time }
+        applications: { type: integer }
+        matched: { type: integer, description: Members it was matched to. }
+
+    FreeAccessRequest:
+      type: object
+      required: [id, community, requested_by, days, max_people, include_waiting, new_joiners_until, taking_new_joiners, reason, status, decided_at, decided_by, decision_note, created_at, people]
+      properties:
+        id: { type: string, format: uuid }
+        community:
+          type: object
+          required: [id, name, slug]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            slug: { type: string }
+        requested_by: { type: string, description: The owner's first name. }
+        days: { type: integer }
+        max_people: { type: integer }
+        include_waiting: { type: boolean }
+        new_joiners_until: { type: [string, 'null'], format: date-time }
+        taking_new_joiners: { type: boolean, description: 'Approved, before new_joiners_until, and not yet full.' }
+        reason: { type: string }
+        status: { type: string, enum: [pending, approved, rejected, cancelled, revoked] }
+        decided_at: { type: [string, 'null'], format: date-time }
+        decided_by: { type: [string, 'null'], description: First name of the staff member. }
+        decision_note: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        people:
+          type: object
+          required: [granted, on_free_days_now, waiting_to_pay]
+          properties:
+            granted: { type: integer, description: People this request has covered. }
+            on_free_days_now: { type: integer }
+            waiting_to_pay: { type: integer, description: Members of the community waiting to pay now. }
+
+    FreeAccessDetail:
+      allOf:
+        - { $ref: '#/components/schemas/FreeAccessRequest' }
+        - type: object
+          required: [grants]
+          properties:
+            grants:
+              type: array
+              items:
+                type: object
+                required: [id, membership_id, name, email, days, free_until, granted_at, revoked_at, revoke_note, active]
+                properties:
+                  id: { type: string, format: uuid }
+                  membership_id: { type: string, format: uuid }
+                  name: { type: [string, 'null'] }
+                  email: { type: [string, 'null'] }
+                  days: { type: integer }
+                  free_until: { type: string, format: date-time }
+                  granted_at: { type: string, format: date-time }
+                  revoked_at: { type: [string, 'null'], format: date-time }
+                  revoke_note: { type: [string, 'null'] }
+                  active: { type: boolean }
+
+    FreeAccessNote:
+      type: object
+      required: [note]
+      properties:
+        note: { type: string, minLength: 3, maxLength: 1000 }
+
     Announcement:
       type: object
       required: [id, title, body, pinned, created_at]
@@ -4000,6 +4464,7 @@ components:
         onboarding_step: { type: string, enum: [joined, paid, cv_uploaded, rules_set, complete] }
         trial_ends_at: { type: [string, 'null'], format: date-time }
         current_period_end: { type: [string, 'null'], format: date-time }
+        free_until: { type: [string, 'null'], format: date-time, description: End of free days i-jobs approved (still running). Paying now starts a paid period after them. }
         switch_offer: { type: boolean, description: True when the community was banned and the member can switch. }
 
     Checkout:
